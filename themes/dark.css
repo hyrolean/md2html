@@ -1,0 +1,30 @@
+/* 暗色のテーマ。md2html.py の --css themes\dark.css で使えます */
+:root { --ink: #d8e0ee; --ink2: #94a3b8; --line: #2b3648; --blue: #6ea8ff; --red: #ff8a80; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 20px 80px; color: var(--ink); background: #0e1420;
+  font: 15px/1.75 "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; }
+main { max-width: 880px; margin: 0 auto; background: #161f2e; border: 1px solid var(--line);
+  border-radius: 14px; padding: 34px 38px 44px; }
+h1 { font-size: 27px; margin: 0 0 6px; color: #fff; }
+h2 { font-size: 20px; margin: 34px 0 12px; padding-bottom: 7px; border-bottom: 2px solid var(--line); color: #f2f6ff; }
+h3 { font-size: 16.5px; margin: 24px 0 8px; color: #e6edfa; }
+h4, h5, h6 { font-size: 15px; margin: 18px 0 6px; color: #e6edfa; }
+p { margin: 10px 0; }
+a { color: var(--blue); }
+hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+ul, ol { margin: 10px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+img { max-width: 100%; height: auto; }
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono", monospace;
+  background: #223047; padding: 1px 5px; border-radius: 4px; color: #a8c7fa; }
+pre { background: #0b1220; border: 1px solid var(--line); color: #dce6f7;
+  padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
+pre code { background: none; color: inherit; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: #1d2839; font-weight: 700; color: #eaf1fd; }
+tr:nth-child(even) td { background: #1a2433; }
+blockquote { margin: 14px 0; padding: 10px 16px; border-left: 4px solid var(--red);
+  background: #1e222c; border-radius: 0 8px 8px 0; color: #ffc9c4; }
+blockquote p { margin: 0; }
+strong { color: #fff; }

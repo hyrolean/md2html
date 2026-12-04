@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>md2html - デモ（--css 差し替え）</title>
+
+<style>/* 装飾なしのテーマ（印刷・他のページへの組み込み向き）
+   md2html.py の --css themes\plain.css で使えます */
+body { margin: 0; padding: 24px; color: #111; background: #fff;
+  font: 15px/1.8 "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", serif; }
+main { max-width: 46em; margin: 0 auto; }
+h1 { font-size: 24px; margin: 0 0 12px; }
+h2 { font-size: 19px; margin: 28px 0 8px; }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+h4, h5, h6 { font-size: 15px; margin: 18px 0 4px; }
+p { margin: 9px 0; }
+a { color: #0645ad; }
+hr { border: none; border-top: 1px solid #999; margin: 22px 0; }
+ul, ol { margin: 9px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+img { max-width: 100%; height: auto; }
+code { font: 13px/1.6 Consolas, "Osaka-Mono", monospace; background: #f2f2f2; padding: 0 3px; }
+pre { background: #f7f7f7; border: 1px solid #ddd; padding: 10px 12px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+th, td { border: 1px solid #999; padding: 6px 9px; text-align: left; vertical-align: top; }
+th { font-weight: 700; }
+blockquote { margin: 12px 0; padding: 4px 0 4px 14px; border-left: 3px solid #999; color: #333; }
+blockquote p { margin: 0; }
+</style>
+</head>
+<body>
+
+<main>
+<h1>md2html 見本</h1>
+<p>このファイルは「対応している記法が全部入ったお手本」です。</p>
+<p><code>python ..\md2html.py demo.md demo.html</code> で作り直せます。</p>
+<p><img alt="見本の画像" src="sample.svg"></p>
+<p>段落の中で <strong>太字</strong>、<em>斜体</em>、<code>インラインコード</code>、<a href="https://example.com/?a=1&amp;b=2">リンク</a> が使えます。</p>
+<p>文中の改行は1行にまとめられます。</p>
+<h2>箇条書き</h2>
+<ul><li>先頭が <code>-</code> の行</li><li>先頭が <code>*</code> の行も同じ一覧になる</li><li>項目の中に <code>コード</code> や <strong>太字</strong> が入っても大丈夫</li></ul>
+<ol><li><code>1.</code> で始めると番号付き</li><li><code>2)</code> の形でもよい</li><li>番号は書き写さず、連番で出力します</li></ol>
+<h2>表</h2>
+<table><thead><tr><th>書き方</th><th>出力</th><th>備考</th></tr></thead><tbody><tr><td><code># 見出し</code></td><td>&lt;h1&gt;〜&lt;h6&gt;</td><td>6レベルまで</td></tr><tr><td>縦棒で区切る行</td><td>&lt;table&gt;</td><td>1行目が見出し、2行目は仕切り</td></tr><tr><td><code>&gt; 引用</code></td><td>&lt;blockquote&gt;</td><td>左に赤い線</td></tr></tbody></table>
+<p>セルの中にも <code>コード</code> と <strong>太字</strong> が入ります。</p>
+<h2>引用</h2>
+<blockquote><p>引用文はここに書きます。<code>インラインコード</code> も効きます。</p></blockquote>
+<h2>コードブロック</h2>
+<p>中身は一切変換しません。Markdown の記法もそのまま残ります。</p>
+<pre><code>
+x = "**太字ではない**"
+link = "[リンクではない](URL)"
+if a &lt; b and c &gt; d:
+    print("&lt;/html&gt;")
+</code></pre>
+<h2>エスケープ</h2>
+<p>生のHTMLタグは文字として出ます（タグとしては動きません）: <code>&lt;b&gt;太字のはずが文字&lt;/b&gt;</code></p>
+<hr>
+<h2>4〜6 レベルの見出し</h2>
+<h4>h4</h4>
+<h5>h5</h5>
+<h6>h6</h6>
+</main>
+</body>
+</html>

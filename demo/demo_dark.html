@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>md2html - デモ（ダーク既定）</title>
+<script>
+(function () {
+  var KEY = 'md2html-theme', DEF = 'dark';
+  function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function isDark() {
+    var s = stored();
+    if (s) return s === 'dark';
+    if (DEF !== 'auto') return DEF === 'dark';
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function apply() {
+    var d = isDark();
+    document.documentElement.classList.toggle('dark', d);
+    var b = document.querySelector('.md-theme');
+    if (b) {
+      b.textContent = d ? '☀' : '🌙';
+      b.title = d ? 'ライト表示にする' : 'ダーク表示にする';
+      b.setAttribute('aria-pressed', d ? 'true' : 'false');
+    }
+  }
+  document.documentElement.classList.toggle('dark', isDark());   /* 初回描画前 */
+  window.__mdTheme = { apply: apply, key: KEY };
+  document.addEventListener('DOMContentLoaded', function () {
+    apply();
+    var b = document.querySelector('.md-theme');
+    if (b) b.addEventListener('click', function () {
+      var d = !document.documentElement.classList.contains('dark');
+      try { localStorage.setItem(KEY, d ? 'dark' : 'light'); } catch (e) { }
+      apply();
+    });
+    if (window.matchMedia) {   /* 未選択の間だけ OS の切替に追随する */
+      try {
+        var mq = matchMedia('(prefers-color-scheme: dark)');
+        var f = function () { if (!stored()) apply(); };
+        if (mq.addEventListener) mq.addEventListener('change', f);
+        else if (mq.addListener) mq.addListener(f);
+      } catch (e) { }
+    }
+  });
+})();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #1c2430; --ink2: #5a6779; --h3: #2a3546; --strong: #12233d;
+  --bg: #f6f8fb; --paper: #ffffff; --line: #e3e8f0;
+  --blue: #2f6df6; --red: #d43c3c;
+  --code-bg: #eef2f8; --code-ink: #1f3b73;
+  --pre-bg: #101a2b; --pre-ink: #e8eefb;
+  --th-bg: #f2f5fa; --stripe: #fafbfd;
+  --bq-bg: #fdf4f4; --bq-ink: #6a3030;
+  --btn-bg: #f2f5fa; --btn-line: #dfe6f0; --btn-ink: #2a3546;
+  --shadow: 0 1px 3px rgba(20,30,50,.05);
+}
+html.dark {
+  color-scheme: dark;
+  --ink: #dfe6f1; --ink2: #98a6ba; --h3: #c9d4e3; --strong: #f2f6fb;
+  --bg: #0f141b; --paper: #161d27; --line: #2a3441;
+  --blue: #7aa2ff; --red: #ff7b6f;
+  --code-bg: #202b3b; --code-ink: #bcd2ff;
+  --pre-bg: #0b1119; --pre-ink: #d9e4f5;
+  --th-bg: #1d2635; --stripe: #19212c;
+  --bq-bg: #2a1c1c; --bq-ink: #eab9b1;
+  --btn-bg: #1d2635; --btn-line: #3a4759; --btn-ink: #cfd9e6;
+  --shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 20px 80px; color: var(--ink); background: var(--bg);
+  font: 15px/1.75 "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  transition: background-color .18s, color .18s; }
+main { max-width: 880px; margin: 0 auto; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 14px; padding: 34px 38px 44px; box-shadow: var(--shadow); }
+h1 { font-size: 27px; margin: 0 0 6px; letter-spacing: .01em; }
+h2 { font-size: 20px; margin: 34px 0 12px; padding-bottom: 7px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16.5px; margin: 24px 0 8px; color: var(--h3); }
+h4, h5, h6 { font-size: 15px; margin: 18px 0 6px; color: var(--h3); }
+p { margin: 10px 0; }
+a { color: var(--blue); }
+hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+ul, ol { margin: 10px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+img { max-width: 100%; height: auto; }
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono", monospace;
+  background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--code-ink); }
+pre { background: var(--pre-bg); color: var(--pre-ink); padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
+pre code { background: none; color: inherit; padding: 0; font-size: 12.8px; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--th-bg); font-weight: 700; }
+tr:nth-child(even) td { background: var(--stripe); }
+blockquote { margin: 14px 0; padding: 10px 16px; border-left: 4px solid var(--red);
+  background: var(--bq-bg); border-radius: 0 8px 8px 0; color: var(--bq-ink); }
+blockquote p { margin: 0; }
+strong { color: var(--strong); }
+.md-theme { position: fixed; top: 14px; right: 14px; z-index: 9;
+  border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
+  border-radius: 999px; padding: 6px 12px; font-size: 15px; line-height: 1; cursor: pointer; }
+.md-theme:hover { border-color: var(--blue); }
+@media print { .md-theme { display: none; } }
+</style>
+</head>
+<body>
+<button class="md-theme" aria-pressed="false" title="ダーク表示にする">🌙</button>
+<main>
+<h1>md2html 見本</h1>
+<p>このファイルは「対応している記法が全部入ったお手本」です。</p>
+<p><code>python ..\md2html.py demo.md demo.html</code> で作り直せます。</p>
+<p><img alt="見本の画像" src="sample.svg"></p>
+<p>段落の中で <strong>太字</strong>、<em>斜体</em>、<code>インラインコード</code>、<a href="https://example.com/?a=1&amp;b=2">リンク</a> が使えます。</p>
+<p>文中の改行は1行にまとめられます。</p>
+<h2>箇条書き</h2>
+<ul><li>先頭が <code>-</code> の行</li><li>先頭が <code>*</code> の行も同じ一覧になる</li><li>項目の中に <code>コード</code> や <strong>太字</strong> が入っても大丈夫</li></ul>
+<ol><li><code>1.</code> で始めると番号付き</li><li><code>2)</code> の形でもよい</li><li>番号は書き写さず、連番で出力します</li></ol>
+<h2>表</h2>
+<table><thead><tr><th>書き方</th><th>出力</th><th>備考</th></tr></thead><tbody><tr><td><code># 見出し</code></td><td>&lt;h1&gt;〜&lt;h6&gt;</td><td>6レベルまで</td></tr><tr><td>縦棒で区切る行</td><td>&lt;table&gt;</td><td>1行目が見出し、2行目は仕切り</td></tr><tr><td><code>&gt; 引用</code></td><td>&lt;blockquote&gt;</td><td>左に赤い線</td></tr></tbody></table>
+<p>セルの中にも <code>コード</code> と <strong>太字</strong> が入ります。</p>
+<h2>引用</h2>
+<blockquote><p>引用文はここに書きます。<code>インラインコード</code> も効きます。</p></blockquote>
+<h2>コードブロック</h2>
+<p>中身は一切変換しません。Markdown の記法もそのまま残ります。</p>
+<pre><code>
+x = "**太字ではない**"
+link = "[リンクではない](URL)"
+if a &lt; b and c &gt; d:
+    print("&lt;/html&gt;")
+</code></pre>
+<h2>エスケープ</h2>
+<p>生のHTMLタグは文字として出ます（タグとしては動きません）: <code>&lt;b&gt;太字のはずが文字&lt;/b&gt;</code></p>
+<hr>
+<h2>4〜6 レベルの見出し</h2>
+<h4>h4</h4>
+<h5>h5</h5>
+<h6>h6</h6>
+</main>
+</body>
+</html>

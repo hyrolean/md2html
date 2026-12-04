@@ -1,0 +1,698 @@
+# -*- coding: utf-8 -*-
+"""md2html ビューア — 左に Markdown、右にライブ HTML プレビューを出す 2 ペインエディタ。
+
+使い方:
+    python mdviewer.py                    # 空文書で起動
+    python mdviewer.py README.md          # ファイルを指定して起動
+    md2html-viewer.exe                    # exe 版も同じ
+
+作っている内容は 0.2 秒後に右側へ反映されます（同じフォルダの md2html.py の変換をそのまま使用）。
+"""
+import base64
+import ctypes
+import json
+import mimetypes
+import os
+import re
+import sys
+import webbrowser
+from urllib.parse import quote, unquote, urlsplit
+
+import webview
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from md2html import CSS, convert  # noqa: E402
+
+APP_NAME = "md2html-viewer"
+APP_VERSION = "0.1.0"     # version_info.txt の FileVersion / ProductVersion と揃える
+# pywebview 6 の parse_file_type は "説明 (*.a;*.b)" 形式のみ可（"説明|*.a" 形式は不可）
+FILE_TYPES = ["Markdown (*.md;*.markdown;*.mdown;*.txt)",
+              "すべてのファイル (*.*)"]
+DEFAULTS = {
+    "theme": "auto",        # auto | light | dark
+    "split": 50,            # 左ペインの幅（%）
+    "font": 15,             # プレビュー文字サイズ（px）
+    "editor_font": 14,      # エディタ文字サイズ（px）
+    "sync_scroll": True,    # スクロール同期
+    "wide": False,          # プレビューを全幅にする
+    "wrap": True,           # エディタを折り返す
+    "reverse": False,       # 左右のペインを入れ替える（エディタを右に）
+}
+
+
+def app_dir():
+    """exe（またはスクリプト）の置かれているフォルダ。"""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def settings_path():
+    base = os.environ.get("APPDATA") or app_dir()
+    return os.path.join(base, APP_NAME, "settings.json")
+
+
+def dialog_dir(path):
+    """ファイルダイアログの初期フォルダ。パスが無ければアプリのあるフォルダ。"""
+    return os.path.dirname(path) if path else app_dir()
+
+
+# 画像を data: URI にインライン化する上限（これを越えるファイルは file:/// のまま）
+INLINE_MAX = 8 * 1024 * 1024
+
+
+class Api:
+    """JavaScript 側（window.pywebview.api.*）から呼ばれる関数のかたまり。"""
+
+    def __init__(self):
+        self.path = None
+        self.text = ""
+        self.dirty = False
+        # 注意: js_api に公開するオブジェクトに Window をそのまま入れると（例 self.window）、
+        # pywebview が dir() で総なめして WebView2 の COM プロパティを UI スレッド外から
+        # 読みに行き、"Error while processing window.native..." が無限に出る。
+        # アンダースコア始まりは走査対象外になるので、必ず _window で持つこと。
+        self._window = None
+        self.settings = dict(DEFAULTS)
+        self._img_cache = {}
+        self._load_settings()
+
+    # ---- 設定 ----------------------------------------------------------
+    def _load_settings(self):
+        try:
+            with open(settings_path(), encoding="utf-8") as f:
+                data = json.load(f)
+            for k in DEFAULTS:
+                if k in data:
+                    self.settings[k] = data[k]
+        except (OSError, ValueError):
+            pass
+
+    def get_settings(self):
+        return {"settings": self.settings, "path": self.path, "text": self.text}
+
+    def set_setting(self, key, value):
+        if key in DEFAULTS:
+            self.settings[key] = value
+            try:
+                os.makedirs(os.path.dirname(settings_path()), exist_ok=True)
+                with open(settings_path(), "w", encoding="utf-8") as f:
+                    json.dump(self.settings, f, ensure_ascii=False, indent=2)
+            except OSError:
+                pass
+        return True
+
+    # ---- 変換 ----------------------------------------------------------
+    def render(self, md):
+        """Markdown 本文 → プレビュー用の HTML 文字列。"""
+        self.text = md or ""                        # 終了時の「保存して閉じる」用に保持
+        try:
+            body = convert(md or "")
+        except Exception as exc:                       # 変換に失敗しても落とさない
+            return "<p style='color:#d43c3c'>変換に失敗しました: %s</p>" % exc
+        return self._fix_paths(body)
+
+    def _data_uri(self, path):
+        """画像を base64 の data: URI に。大きすぎる・読めないものは None（＝ file:/// へ）。"""
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        if not os.path.isfile(path) or st.st_size > INLINE_MAX:
+            return None
+        key = (path, st.st_mtime_ns, st.st_size)
+        cached = self._img_cache.get(key)
+        if cached:
+            return cached
+        mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        if not mime.startswith("image/"):
+            return None
+        try:
+            with open(path, "rb") as f:
+                raw = f.read()
+        except OSError:
+            return None
+        uri = "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii"))
+        if len(self._img_cache) > 200:                # 際限なく膨らまないように
+            self._img_cache.clear()
+        self._img_cache[key] = uri
+        return uri
+
+    def _fix_paths(self, body):
+        """相対パスの画像・リンクを編集中のファイル基準で解決する。
+
+        · img / source の画像 → data: URI にインライン化（WebView2 は about:blank 起点
+          なので file:// のサブリソースを弾いてしまうため）
+        · それ以外（a href など）→ スペース・日本語・# を安全に扱う file:/// URL
+        · 置換は img/a/iframe/source/script/link のタグ内部だけに適用し、
+          コードブロック内の类似文字列を巻き込まない
+        """
+        base = os.path.dirname(self.path) if self.path else app_dir()
+
+        def to_attr(tag, m):
+            attr, src = m.group(1), m.group(2)
+            if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", src) or src.startswith("#"):
+                return m.group(0)
+            p = src.replace("/", os.sep)
+            p = p if os.path.isabs(p) else os.path.join(base, p)
+            p = os.path.abspath(p)
+            if attr == "src" and tag in ("img", "source"):
+                uri = self._data_uri(p)
+                if uri:
+                    return '%s="%s"' % (attr, uri)
+            return '%s="%s"' % (attr, "file:///" + quote(p.replace("\\", "/"), safe="/:"))
+
+        def fix_tag(tag_m):
+            tag = re.match(r"<(\w+)", tag_m.group(0)).group(1).lower()
+            return re.sub(r'\b(src|href)="([^"]*)"', lambda m: to_attr(tag, m), tag_m.group(0))
+
+        return re.sub(r"<(?:img|a|iframe|source|script|link)\b[^>]*>", fix_tag, body)
+
+    def open_link(self, href):
+        """プレビュー内のリンク処理。アプリの画面は絶対に移動させない。
+        # で始まるアンカーは JS 側でプレビュー内スクロールにするため、ここには届きません。"""
+        href = (href or "").strip()
+        if not href:
+            return {"error": "空のリンクです"}
+        if href.startswith("file:"):
+            path = urlsplit(href).path                  # file:///H:/x/y.md → /H:/x/y.md
+            path = unquote(path.replace("/", os.sep))
+            if len(path) > 2 and path[0] == os.sep and path[2] == ":":
+                path = path[1:]                         # Windows の先頭スラッシュを外す
+            if not os.path.exists(path):
+                return {"error": "見つかりません: %s" % path}
+            try:
+                os.startfile(path)                       # 関連付けアプリで開く（.md も含む）
+            except OSError as exc:
+                return {"error": str(exc)}
+            return {"ok": path}
+        try:
+            webbrowser.open(href)                      # http(s)・mailto 等は既定のブラウザへ
+        except Exception as exc:
+            return {"error": str(exc)}
+        return {"ok": href}
+
+    # ---- ファイル操作 --------------------------------------------------
+    def open_path(self, path):
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                text = f.read()
+        except UnicodeDecodeError:
+            with open(path, encoding="cp932") as f:
+                text = f.read()
+        except OSError as exc:
+            return {"error": str(exc)}
+        self.path = os.path.abspath(path)
+        self.text = text
+        self.dirty = False
+        self._title()
+        return {"path": self.path, "text": text}
+
+    def open_dialog(self):
+        res = self._window.create_file_dialog(webview.OPEN_DIALOG,
+                                            directory=dialog_dir(self.path),
+                                            file_types=FILE_TYPES)
+        if res:
+            return self.open_path(res[0] if isinstance(res, (list, tuple)) else res)
+        return None
+
+    def new_file(self):
+        self.path = None
+        self.text = ""
+        self.dirty = False
+        self._title()
+        return {"path": None}
+
+    def save(self, text):
+        if not self.path:
+            return self.save_as(text)
+        return self._write(text, self.path)
+
+    def save_as(self, text):
+        res = self._window.create_file_dialog(webview.SAVE_DIALOG,
+                                            directory=dialog_dir(self.path),
+                                            save_filename=os.path.basename(self.path or "untitled.md"),
+                                            file_types=FILE_TYPES)
+        if not res:
+            return None
+        path = res[0] if isinstance(res, (list, tuple)) else res
+        if not os.path.splitext(path)[1]:
+            path += ".md"
+        out = self._write(text, path)
+        if out and not out.get("error"):
+            self.path = os.path.abspath(path)
+            self._title()
+        return out
+
+    def _write(self, text, path):
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+        except OSError as exc:
+            return {"error": str(exc)}
+        self.dirty = False
+        self.text = text
+        return {"path": path, "bytes": len(text.encode("utf-8"))}
+
+    def set_dirty(self, flag):
+        self.dirty = bool(flag)
+        self._title()
+        return True
+
+    def _title(self):
+        name = os.path.basename(self.path) if self.path else "無題"
+        if self._window:
+            self._window.set_title("%s%s — %s %s" % (name, " *" if self.dirty else "",
+                                                      APP_NAME, APP_VERSION))
+
+    # ---- ドラッグ＆ドロップ --------------------------------------------
+    # pywebview の DOM イベント（window.dom.window.event('drop', ...)）で拾うと
+    # WebView2 が "ContextMenu: ... Cannot set properties of undefined" を
+    # 無限に垂れ流す（実機で確認）。なので DOM API は使わず、JS の FileReader に委ねる。
+
+    # ---- 出力 ----------------------------------------------------------
+    def export_html(self, text, mode="auto"):
+        """プレビューを単一の .html として書き出す（md2html.py と同じ見た目）。
+
+        mode は JS 側の「いま見えている色」(light / dark)。md2html.py の
+        テーマ機構をそのまま載せるので、読者はボタンで切り替えられる。
+        """
+        mode = mode if mode in ("light", "dark") else "auto"
+        res = self._window.create_file_dialog(webview.SAVE_DIALOG,
+                                            directory=dialog_dir(self.path),
+                                            save_filename=os.path.splitext(
+                                                os.path.basename(self.path or "untitled.md"))[0] + ".html",
+                                            file_types=["HTML (*.html)"])
+        if not res:
+            return None
+        path = res[0] if isinstance(res, (list, tuple)) else res
+        if not os.path.splitext(path)[1]:
+            path += ".html"
+        try:
+            from md2html import PAGE, THEME_HEAD, THEME_BTN
+            # auto: 切り替えボタンを付ける（受け手が好みを上書きできる）
+            # light/dark: 明示的に選んだのでボタンは付けない。localStorage の
+            #             古い値に負けないよう、毎回違うキーを使って固定する。
+            if mode == "auto":
+                key, btn = "md2html-theme", THEME_BTN
+            else:
+                key, btn = "md2html-theme-fixed-" + mode, ""
+            html_doc = PAGE % {"lang": "ja", "title": _title_of(text, path),
+                               "css": CSS,
+                               "theme_head": THEME_HEAD % {"mode": mode, "key": key},
+                               "theme_btn": btn,
+                               "body": convert(text or "")}
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(html_doc)
+        except OSError as exc:
+            return {"error": str(exc)}
+        return {"path": path, "mode": mode}
+
+    def save_current(self):
+        """終了確認の「保存して閉じる」用。保存先が未定なら閉じない方針なので False。"""
+        if not self.path:
+            return False
+        out = self._write(self.text, self.path)
+        return bool(out) and not out.get("error")
+
+    def confirm_close(self):
+        """✕ 押下時のネイティブ確認。True で閉じる、False で続行（= 閉じる操作を拒否）。"""
+        if not self.dirty:
+            return True
+        MB_YESNOCANCEL, MB_ICONWARNING = 0x00000003, 0x00000030
+        hwnd = getattr(self._window, "handle", None) if self._window else None
+        text = ("未保存の変更があります。\n\n"
+                "［はい(Y)］ 保存して閉じる\n"
+                "［いいえ(N)］ 変更を捨てて閉じる\n"
+                "［キャンセル］ 閉じない") if self.path else \
+               ("未保存の文書です（まだ一度も保存していません）。\n\n"
+                "［はい(Y)］ は使えません — 先に Ctrl+S で保存してください\n"
+                "［いいえ(N)］ 変更を捨てて閉じる\n"
+                "［キャンセル］ 閉じない")
+        try:
+            ans = ctypes.windll.user32.MessageBoxW(hwnd, text, APP_NAME,
+                                                   MB_YESNOCANCEL | MB_ICONWARNING)
+        except Exception:                              # 出せない環境で閉じられ無くしてはならない
+            return True
+        if ans == 2:                                   # IDCANCEL
+            return False
+        if ans == 6:                                   # IDYES
+            return self.save_current()
+        return True                                    # IDNO
+
+
+def _title_of(text, fallback):
+    m = re.search(r"^#\s+(.+)$", text or "", re.M)
+    return m.group(1).strip() if m else os.path.splitext(os.path.basename(fallback))[0]
+
+
+# ===========================================================================
+# UI
+# ===========================================================================
+HTML = """<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+@@CSS@@
+/* ---- アプリ本体（md2html のスタイルを上書きする部分） ---- */
+html, body { height: 100%; }
+body { margin: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font: 13px/1.6 "Yu Gothic UI", "Meiryo", system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex-wrap: wrap;
+  background: var(--paper); border-bottom: 1px solid var(--line); }
+header button, header select { border: 1px solid var(--btn-line); background: var(--btn-bg);
+  color: var(--btn-ink); border-radius: 7px; padding: 4px 10px; font-size: 12.5px; cursor: pointer;
+  font-family: inherit; }
+header button:hover { border-color: var(--blue); }
+/* ユーザーが意思で選んでいる状態（ホバー解除後も残り続ける囲い） */
+header button.on { border-color: var(--blue); font-weight: 600;
+  box-shadow: 0 0 0 1px var(--blue), 0 0 0 4px color-mix(in srgb, var(--blue) 22%, transparent); }
+header .sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
+header .grow { flex: 1; }
+header .label { color: var(--ink2); font-size: 12px; }
+main.app { flex: 1; display: flex; min-height: 0; max-width: none; margin: 0; padding: 0;
+  border: none; border-radius: 0; background: none; box-shadow: none; }
+main.app.rev { flex-direction: row-reverse; }        /* #editor は flex-basis のまま右側になる */
+#editor { flex: 0 0 @@SPLIT@@; min-width: 120px; display: flex; min-height: 0; }
+#md { flex: 1; width: 100%; resize: none; border: none; outline: none; padding: 16px 18px;
+  background: var(--paper); color: var(--ink); border-right: 1px solid var(--line);
+  font: @@EFONT@@px/1.7 Consolas, "Osaka-Mono", "Yu Gothic UI", monospace; tab-size: 4; }
+main.app.rev #md { border-right: none; border-left: 1px solid var(--line); }
+#md.nowrap { white-space: pre; overflow-x: auto; }
+#splitter { flex: 0 0 6px; cursor: col-resize; background: var(--line); }
+#splitter:hover, #splitter.on { background: var(--blue); }
+#preview-wrap { flex: 1 1 auto; overflow: auto; min-width: 120px; }
+#preview-wrap main { display: block; max-width: 880px; margin: 18px auto; padding: 24px 30px 40px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+#preview-wrap.wide main { max-width: none; margin: 14px; }
+footer { display: flex; gap: 14px; align-items: center; padding: 4px 12px; font-size: 11.5px;
+  color: var(--ink2); background: var(--paper); border-top: 1px solid var(--line); }
+footer b { color: var(--ink); font-weight: 600; }
+#drop { position: fixed; inset: 0; display: none; place-items: center; z-index: 20;
+  background: rgba(47,109,246,.14); border: 3px dashed var(--blue); font-size: 20px; color: var(--blue); }
+</style>
+</head>
+<body>
+<header>
+  <button id="b-new" title="新規 (Ctrl+N)">新規</button>
+  <button id="b-open" title="開く (Ctrl+O)">開く</button>
+  <button id="b-save" title="保存 (Ctrl+S)">保存</button>
+  <button id="b-saveas" title="名前を付けて保存 (Ctrl+Shift+S)">別名保存</button>
+  <button id="b-html" title="現在のプレビューを .html で書き出す">HTML 出力</button>
+  <span class="sep"></span>
+  <button id="b-theme" title="ライト／ダーク切替">🌙</button>
+  <button id="b-sync" title="左右のスクロールを同期">⇅ 同期</button>
+  <button id="b-wrap" title="エディタの折り返し">↩ 折返し</button>
+  <button id="b-wide" title="プレビューを全幅にする">⇔ 全幅</button>
+  <button id="b-swap" title="左右のペインを入れ替える">⇄ 入替</button>
+  <span class="sep"></span>
+  <span class="label">表示</span>
+  <button id="b-minus" title="文字を小さく（Shift で押すとエディタ）">A−</button>
+  <button id="b-plus" title="文字を大きく（Shift で押すとエディタ）">A＋</button>
+  <span class="grow"></span>
+  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Shift+A± エディタサイズ</span>
+</header>
+<main class="app">
+  <div id="editor"><textarea id="md" spellcheck="false" placeholder="# ここに Markdown を入力"></textarea></div>
+  <div id="splitter" title="ドラッグで幅を調整"></div>
+  <div id="preview-wrap"><main id="preview"></main></div>
+</main>
+<footer>
+  <span id="f-file">無題</span>
+  <span id="f-count"></span>
+  <span id="f-caret"></span>
+  <span class="grow"></span>
+  <span id="f-msg"></span>
+</footer>
+<div id="drop">ここに .md ファイルをドロップ</div>
+
+<script>
+var api = null, S = {path:null, dirty:false}, timer = null, busy = false, queued = null;
+
+function $(id) { return document.getElementById(id); }
+function apiCall(name) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (!api || !api[name]) return Promise.resolve(null);
+  return api[name].apply(api, args);
+}
+function msg(t) { $('f-msg').textContent = t; if (t) setTimeout(function(){ if ($('f-msg').textContent===t) $('f-msg').textContent=''; }, 4000); }
+
+/* ---- 変換（打ち込み停止 0.2 秒後。重い入力は最新の分だけ反映） ---- */
+function schedule() { setDirty(true); clearTimeout(timer); timer = setTimeout(render, 200); }
+function render() {
+  if (busy) { queued = true; return; }
+  busy = true;
+  var text = $('md').value;
+  apiCall('render', text).then(function (html) {
+    $('preview').innerHTML = html || '';
+    busy = false;
+    if (queued) { queued = false; render(); }
+    count(); caret();
+  }, function () { busy = false; });
+}
+function setDirty(f) {
+  if (S.dirty === f) return;
+  S.dirty = f; apiCall('set_dirty', f); titleFile();
+}
+function titleFile() {
+  var name = S.path ? S.path.replace(/\\\\/g,'/').split('/').pop() : '無題';
+  var el = $('f-file');
+  el.textContent = name + (S.path ? '  —  ' + S.path : '') + (S.dirty ? '  ✩ 未保存' : '');
+  el.title = S.path || '';
+}
+function count() {
+  var t = $('md').value, lines = t.split('\\n').length;
+  var words = (t.match(/[A-Za-z0-9_.\\-]+/g) || []).length;
+  $('f-count').textContent = lines + ' 行 / ' + t.length + ' 字 / 英単語 ' + words;
+}
+
+/* ---- テーマ ---- */
+function caret() {
+  var el = $('md'), s = el.selectionStart || 0, e = el.selectionEnd || 0;
+  var before = el.value.slice(0, s);
+  var line = before.split('\\n').length;
+  var col = s - (before.lastIndexOf('\\n') + 1) + 1;
+  var txt = 'Ln ' + line + ', Col ' + col;
+  if (e > s) {
+    var sel = el.value.slice(s, e);
+    txt += '   選択 ' + sel.split('\\n').length + ' 行 / ' + sel.length + ' 字';
+  }
+  $('f-caret').textContent = txt;
+}
+
+function applyTheme() {
+  var t = S.settings.theme;
+  var dark = t === 'dark' || (t === 'auto' && matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  var b = $('b-theme');
+  b.textContent = dark ? '☀' : '🌙';
+  /* auto は囲いなし（＝OSまかせで、ユーザーの明示的な意思ではない）。
+     light / dark は囲いを出して、そのモードを選んでいることを示す。HTML 出力もこの値を使う。 */
+  b.classList.toggle('on', t === 'light' || t === 'dark');
+  b.title = { auto: '表示モード: OS に追随（HTML出力もOSに依存）',
+              light: '表示モード: ライト固定（HTML出力もライト初期値）',
+              dark: '表示モード: ダーク固定（HTML出力もダーク初期値）' }[t] || '表示モード';
+}
+
+/* ---- ファイル ---- */
+function show(res) {
+  if (!res) return;
+  if (res.error) { msg('開けません: ' + res.error); return; }
+  if (res.path !== undefined) S.path = res.path;
+  if (res.text !== undefined) { $('md').value = res.text; }
+  S.dirty = false; titleFile(); render();
+}
+
+/* ---- リンク（アプリの画面を移動させない） ---- */
+$('preview').addEventListener('click', function (e) {
+  var a = e.target.closest ? e.target.closest('a') : null;
+  if (!a) return;
+  e.preventDefault();                                  // WebView2 のページ遷移を止める
+  var href = a.getAttribute('href') || '';
+  if (href.charAt(0) === '#') {                        // アンカーはプレビュー内をスクロール
+    var el = $('preview').querySelector('[id="' + href.slice(1).replace(/"/g, '\\"') + '"]');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  apiCall('open_link', href).then(function (r) {
+    if (r && r.error) msg('開けません: ' + r.error);
+  });
+});
+
+/* ---- 初期化 ---- */
+function init() {
+  api = window.pywebview ? window.pywebview.api : null;
+  if (!api) return;
+  api.get_settings().then(function (r) {
+    S.settings = r.settings;
+    if (r.path !== undefined) S.path = r.path;
+    if (r.text) $('md').value = r.text;
+    S.dirty = false; titleFile();
+    document.documentElement.style.setProperty('--split', S.settings.split + '%');
+    $('editor').style.flexBasis = S.settings.split + '%';
+    $('preview-wrap').style.fontSize = S.settings.font + 'px';
+    $('md').style.fontSize = S.settings.editor_font + 'px';
+    $('preview-wrap').classList.toggle('wide', !!S.settings.wide);
+    $('md').classList.toggle('nowrap', !S.settings.wrap);
+    $('b-sync').style.borderColor = S.settings.sync_scroll ? 'var(--blue)' : '';
+    $('b-wrap').style.borderColor = S.settings.wrap ? 'var(--blue)' : '';
+    $('b-wide').style.borderColor = S.settings.wide ? 'var(--blue)' : '';
+    applyRev();
+    applyTheme();
+    render();
+  });
+}
+function applyRev() {
+  document.querySelector('main.app').classList.toggle('rev', !!S.settings.reverse);
+  $('b-swap').style.borderColor = S.settings.reverse ? 'var(--blue)' : '';
+  $('b-swap').textContent = S.settings.reverse ? '⇄ 入替✓' : '⇄ 入替';
+}
+window.addEventListener('pywebviewready', init);
+
+/* ---- イベント ---- */
+$('md').addEventListener('input', schedule);
+['input', 'keyup', 'click', 'select', 'focus'].forEach(function (ev) {
+  $('md').addEventListener(ev, caret);            // キャレット位置をステータスバーへ
+});
+$('md').addEventListener('keydown', function (e) {
+  if (e.key === 'Tab') {           // Tab はスペース 4 つ（Shift+Tab で戻す）
+    e.preventDefault();
+    var el = e.target, s = el.selectionStart, en = el.selectionEnd;
+    if (!e.shiftKey) { el.setRangeText('    ', s, en, 'end'); }
+    else {
+      var ls = el.value.lastIndexOf('\\n', s - 1) + 1;
+      if (el.value.substr(ls, 4) === '    ') { el.setRangeText('', ls, ls + 4, 'end'); }
+    }
+    schedule();
+  }
+});
+document.addEventListener('keydown', function (e) {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  var k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
+  else if (k === 'o') { e.preventDefault(); apiCall('open_dialog').then(show); }
+  else if (k === 'n') { e.preventDefault(); if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function (r) { S.path = null; $('md').value=''; S.dirty=false; titleFile(); render(); }); } }
+  else if (k === 'p') { e.preventDefault(); $('preview-wrap').scrollTop += e.shiftKey ? -60 : 60; }
+});
+function save() { apiCall('save', $('md').value).then(function (r) { if (r && !r.error) { S.dirty = false; if (r.path) S.path = r.path; titleFile(); msg('保存しました'); } else if (r && r.error) msg(r.error); }); }
+function saveAs() { apiCall('save_as', $('md').value).then(function (r) { if (r && !r.error) { S.dirty = false; if (r.path) S.path = r.path; titleFile(); msg('保存しました'); } else if (r && r.error) msg(r.error); }); }
+
+$('b-new').onclick = function () { if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function(){ S.path=null; $('md').value=''; S.dirty=false; titleFile(); render(); }); } };
+$('b-open').onclick = function () { var go = function(){ apiCall('open_dialog').then(show); }; if (S.dirty && !confirm('変更を破棄して開きますか？')) return; go(); };
+$('b-save').onclick = save;
+$('b-saveas').onclick = saveAs;
+$('b-html').onclick = function () {
+  /* 書き出しの初期色は「表示モード」の設定そのもの。
+     auto なら受け取り手の OS / ブラウザ設定に追随するのが親切なので既定は auto。 */
+  var m = S.settings.theme || 'auto';
+  apiCall('export_html', $('md').value, m).then(function (r) {
+    var lbl = { auto: '自動（OS に追随）', light: 'ライト', dark: 'ダーク' }[r && r.mode] || r && r.mode;
+    if (r && r.path) msg('出力: ' + r.path + '（初期色: ' + lbl + '）');
+    else if (r && r.error) msg(r.error);
+  });
+};
+$('b-theme').onclick = function () {
+  var order = ['auto','light','dark'], i = order.indexOf(S.settings.theme);
+  S.settings.theme = order[(i + 1) % 3];
+  apiCall('set_setting', 'theme', S.settings.theme);
+  applyTheme(); msg('表示モード: ' + ({auto:'OS に追随',light:'ライト',dark:'ダーク'})[S.settings.theme]);
+};
+$('b-sync').onclick = function () { S.settings.sync_scroll = !S.settings.sync_scroll; apiCall('set_setting','sync_scroll',S.settings.sync_scroll); this.style.borderColor = S.settings.sync_scroll ? 'var(--blue)' : ''; };
+$('b-wrap').onclick = function () { S.settings.wrap = !S.settings.wrap; apiCall('set_setting','wrap',S.settings.wrap); $('md').classList.toggle('nowrap', !S.settings.wrap); this.style.borderColor = S.settings.wrap ? 'var(--blue)' : ''; };
+$('b-wide').onclick = function () { S.settings.wide = !S.settings.wide; apiCall('set_setting','wide',S.settings.wide); $('preview-wrap').classList.toggle('wide', S.settings.wide); this.style.borderColor = S.settings.wide ? 'var(--blue)' : ''; };
+$('b-swap').onclick = function () { S.settings.reverse = !S.settings.reverse; apiCall('set_setting','reverse',S.settings.reverse); applyRev(); msg(S.settings.reverse ? 'エディタを右に移動しました' : 'エディタを左に戻しました'); };
+$('b-minus').onclick = function (e) { e.shiftKey ? setEFont(S.settings.editor_font - 1) : setSize(S.settings.font - 1); };
+$('b-plus').onclick  = function (e) { e.shiftKey ? setEFont(S.settings.editor_font + 1) : setSize(S.settings.font + 1); };
+function setSize(px) { px = Math.max(10, Math.min(30, px)); S.settings.font = px; $('preview-wrap').style.fontSize = px + 'px'; apiCall('set_setting','font',px); msg('表示サイズ: ' + px + 'px'); }
+function setEFont(px) { px = Math.max(10, Math.min(30, px)); S.settings.editor_font = px; $('md').style.fontSize = px + 'px'; apiCall('set_setting','editor_font',px); msg('エディタサイズ: ' + px + 'px'); }
+
+/* ---- スクロール同期 ---- */
+var syncing = 0;
+function link(a, b, ratioA, ratioB) {
+  a.addEventListener('scroll', function () {
+    if (!S.settings.sync_scroll || syncing > 0) return;
+    syncing++;
+    var r = ratioA(a);
+    var max = (b.scrollHeight - b.clientHeight);
+    b.scrollTop = max > 0 ? r * max : 0;
+    setTimeout(function () { syncing--; }, 40);
+  });
+}
+link($('md'), $('preview-wrap'),
+     function (e) { return e.scrollHeight > e.clientHeight ? e.scrollTop / (e.scrollHeight - e.clientHeight) : 0; });
+link($('preview-wrap'), $('md'),
+     function (e) { return e.scrollHeight > e.clientHeight ? e.scrollTop / (e.scrollHeight - e.clientHeight) : 0; });
+
+/* ---- 仕切りドラッグ ---- */
+(function () {
+  var sp = $('splitter'), dragging = false;
+  sp.addEventListener('mousedown', function () { dragging = true; sp.classList.add('on'); document.body.style.cursor = 'col-resize'; });
+  document.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    var raw = e.clientX / window.innerWidth * 100;
+    var pct = S.settings.reverse ? 100 - raw : raw;   // 入替時はエディタが右側
+    pct = Math.max(15, Math.min(85, pct));
+    $('editor').style.flexBasis = pct + '%';
+    S.settings.split = Math.round(pct);
+  });
+  document.addEventListener('mouseup', function () {
+    if (!dragging) return;
+    dragging = false; sp.classList.remove('on'); document.body.style.cursor = '';
+    apiCall('set_setting', 'split', S.settings.split);
+  });
+})();
+
+/* ---- ドラッグ＆ドロップ ---- */
+/* WebView2 では JS からフルパスが取れない（pywebview の DOM API を使うと
+   WebView2 が ContextMenu エラーを無限出力するため使えない）。
+   なのでドロップした内容は FileReader で読み、パスは復元できない旨を明示する。
+   相対パスの画像・リンクが必要なら、開くボタン（Ctrl+O）を使ってください。 */
+window.addEventListener('dragover', function (e) { e.preventDefault(); $('drop').style.display = 'grid'; });
+window.addEventListener('dragleave', function () { $('drop').style.display = 'none'; });
+window.addEventListener('drop', function (e) {
+  e.preventDefault(); $('drop').style.display = 'none';
+  var f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  if (S.dirty && !confirm('変更を破棄して開きますか？')) return;
+  var p = f.pywebviewFullPath || f.path || null;
+  if (p) { apiCall('open_path', p).then(show); return; }
+  var rd = new FileReader();
+  rd.onload = function () { $('md').value = rd.result; S.path = null; S.dirty = true; titleFile(); schedule(); render();
+    msg('内容だけ読み込みました（' + f.name + '）。相対パスの画像・リンクが必要なら Ctrl+O で開いてください'); };
+  rd.onerror = function () { msg('ファイルを読み込めません'); };
+  rd.readAsText(f);
+});
+</script>
+</body>
+</html>
+"""
+
+
+def build_html(start_split=50, editor_font=14):
+    return (HTML.replace("@@CSS@@", CSS)
+                .replace("@@SPLIT@@", "%d%%" % start_split)
+                .replace("@@EFONT@@", str(editor_font)))
+
+
+def main():
+    api = Api()
+    argv = [a for a in sys.argv[1:] if not a.startswith("-")]
+    start = argv[0] if argv else None
+    if start:
+        r = api.open_path(start)
+        if r.get("error"):
+            print("開けません: %s" % r["error"])
+
+    window = webview.create_window(
+        title="%s %s" % (APP_NAME, APP_VERSION), html=build_html(api.settings["split"], api.settings["editor_font"]),
+        js_api=api, width=1280, height=820, min_size=(640, 400), text_select=True)
+    api._window = window
+    window.events.loaded += api._title
+    window.events.closing += api.confirm_close        # ハンドラが False を返すと閉じる操作が中止される
+    webview.start(gui="edgechromium", debug=bool(os.environ.get("MDV_DEBUG")))
+
+
+if __name__ == "__main__":
+    main()

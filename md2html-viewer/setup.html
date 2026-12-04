@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>md2html-viewer 導入手順（別 PC 編）</title>
+<script>
+(function () {
+  var KEY = 'md2html-theme', DEF = 'dark';
+  function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function isDark() {
+    var s = stored();
+    if (s) return s === 'dark';
+    if (DEF !== 'auto') return DEF === 'dark';
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function apply() {
+    var d = isDark();
+    document.documentElement.classList.toggle('dark', d);
+    var b = document.querySelector('.md-theme');
+    if (b) {
+      b.textContent = d ? '☀' : '🌙';
+      b.title = d ? 'ライト表示にする' : 'ダーク表示にする';
+      b.setAttribute('aria-pressed', d ? 'true' : 'false');
+    }
+  }
+  document.documentElement.classList.toggle('dark', isDark());   /* 初回描画前 */
+  window.__mdTheme = { apply: apply, key: KEY };
+  document.addEventListener('DOMContentLoaded', function () {
+    apply();
+    var b = document.querySelector('.md-theme');
+    if (b) b.addEventListener('click', function () {
+      var d = !document.documentElement.classList.contains('dark');
+      try { localStorage.setItem(KEY, d ? 'dark' : 'light'); } catch (e) { }
+      apply();
+    });
+    if (window.matchMedia) {   /* 未選択の間だけ OS の切替に追随する */
+      try {
+        var mq = matchMedia('(prefers-color-scheme: dark)');
+        var f = function () { if (!stored()) apply(); };
+        if (mq.addEventListener) mq.addEventListener('change', f);
+        else if (mq.addListener) mq.addListener(f);
+      } catch (e) { }
+    }
+  });
+})();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #1c2430; --ink2: #5a6779; --h3: #2a3546; --strong: #12233d;
+  --bg: #f6f8fb; --paper: #ffffff; --line: #e3e8f0;
+  --blue: #2f6df6; --red: #d43c3c;
+  --code-bg: #eef2f8; --code-ink: #1f3b73;
+  --pre-bg: #101a2b; --pre-ink: #e8eefb;
+  --th-bg: #f2f5fa; --stripe: #fafbfd;
+  --bq-bg: #fdf4f4; --bq-ink: #6a3030;
+  --btn-bg: #f2f5fa; --btn-line: #dfe6f0; --btn-ink: #2a3546;
+  --shadow: 0 1px 3px rgba(20,30,50,.05);
+}
+html.dark {
+  color-scheme: dark;
+  --ink: #dfe6f1; --ink2: #98a6ba; --h3: #c9d4e3; --strong: #f2f6fb;
+  --bg: #0f141b; --paper: #161d27; --line: #2a3441;
+  --blue: #7aa2ff; --red: #ff7b6f;
+  --code-bg: #202b3b; --code-ink: #bcd2ff;
+  --pre-bg: #0b1119; --pre-ink: #d9e4f5;
+  --th-bg: #1d2635; --stripe: #19212c;
+  --bq-bg: #2a1c1c; --bq-ink: #eab9b1;
+  --btn-bg: #1d2635; --btn-line: #3a4759; --btn-ink: #cfd9e6;
+  --shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 20px 80px; color: var(--ink); background: var(--bg);
+  font: 15px/1.75 "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  transition: background-color .18s, color .18s; }
+main { max-width: 880px; margin: 0 auto; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 14px; padding: 34px 38px 44px; box-shadow: var(--shadow); }
+h1 { font-size: 27px; margin: 0 0 6px; letter-spacing: .01em; }
+h2 { font-size: 20px; margin: 34px 0 12px; padding-bottom: 7px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16.5px; margin: 24px 0 8px; color: var(--h3); }
+h4, h5, h6 { font-size: 15px; margin: 18px 0 6px; color: var(--h3); }
+p { margin: 10px 0; }
+a { color: var(--blue); }
+hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+ul, ol { margin: 10px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+img { max-width: 100%; height: auto; }
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono", monospace;
+  background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--code-ink); }
+pre { background: var(--pre-bg); color: var(--pre-ink); padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
+pre code { background: none; color: inherit; padding: 0; font-size: 12.8px; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--th-bg); font-weight: 700; }
+tr:nth-child(even) td { background: var(--stripe); }
+blockquote { margin: 14px 0; padding: 10px 16px; border-left: 4px solid var(--red);
+  background: var(--bq-bg); border-radius: 0 8px 8px 0; color: var(--bq-ink); }
+blockquote p { margin: 0; }
+strong { color: var(--strong); }
+.md-theme { position: fixed; top: 14px; right: 14px; z-index: 9;
+  border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
+  border-radius: 999px; padding: 6px 12px; font-size: 15px; line-height: 1; cursor: pointer; }
+.md-theme:hover { border-color: var(--blue); }
+@media print { .md-theme { display: none; } }
+</style>
+</head>
+<body>
+<button class="md-theme" aria-pressed="false" title="ダーク表示にする">🌙</button>
+<main>
+<h1>md2html-viewer 導入手順（別 PC 編）</h1>
+<p>Markdown を書くと右側に即座に HTML プレビューが出る、2 ペインの簡易エディタです。</p>
+<p>このフォルダの <strong><code>md2html-viewer.exe</code> 1 本</strong>で動きます。Python は不要です。</p>
+<ul><li>確認済み: 中身に <code>.md</code> と画像が入っただけの空っぽのフォルダで起動し、</li></ul>
+<p><code>demo.md — md2html-viewer</code> というウィンドウが開くことまで確認しました</p>
+<p>（<code>md2html.py</code> / <code>mdviewer.py</code> は置いていない状態でのテストです）</p>
+<ul><li>exe サイズ: 約 11.6 MB</li></ul>
+<hr>
+<h2>1. 必要要件</h2>
+<table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>OS</td><td>Windows 10 / 11（64bit）</td></tr><tr><td>WebView2 Runtime</td><td><strong>必須</strong>。Edge を使う PC ならたいてい入っています</td></tr><tr><td>Python</td><td>不要</td></tr></tbody></table>
+<p>WebView2 が入っているかの確認（PowerShell）:</p>
+<pre><code>
+Get-ChildItem "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017215-FE20-4188-BAE3-EA02E9E6F15F}" -EA SilentlyContinue
+</code></pre>
+<p>何も出なければ未インストールです。次の公式インストーラを一度入れてください。</p>
+<ul><li>Microsoft Edge WebView2 Runtime: &lt;https://developer.microsoft.com/microsoft-edge/webview2/&gt;</li></ul>
+<hr>
+<h2>2. 導入（コピーするだけ）</h2>
+<p>インストールプログラムはありません。好きな場所に置くだけで使えます。</p>
+<pre><code>
+# 例: C:\Tools\md2html-viewer に置く
+New-Item -ItemType Directory C:\Tools\md2html-viewer -Force | Out-Null
+Copy-Item .\md2html-viewer.exe C:\Tools\md2html-viewer\
+</code></pre>
+<p>起動:</p>
+<pre><code>
+C:\Tools\md2html-viewer\md2html-viewer.exe            # 空文書で起動
+C:\Tools\md2html-viewer\md2html-viewer.exe D:\notes\hogehoge.md
+</code></pre>
+<p>デスクトップにショートカットを作るなら、エクスプローラーで exe を</p>
+<p>右クリック → <strong>その他</strong> → <strong>ショートカットの作成</strong>、または:</p>
+<pre><code>
+$ws = New-Object -ComObject WScript.Shell
+$sc = $ws.CreateShortcut("$env:USERPROFILE\Desktop\md2html-viewer.lnk")
+$sc.TargetPath = "C:\Tools\md2html-viewer\md2html-viewer.exe"
+$sc.Save()
+</code></pre>
+<blockquote><p><strong>置き場所のヒント</strong>: exe を自分のドキュメントフォルダなど「常に置く場所」に</p></blockquote>
+<blockquote><p>置くと、まだ保存していない文書で相対パスの画像を開いたときの基準がそこになります。</p></blockquote>
+<blockquote><p>（一度保存した <code>.md</code> で開く場合は、その <code>.md</code> のあるフォルダが基準になります）</p></blockquote>
+<hr>
+<h2>3. <code>.md</code> を関連付ける（任意）</h2>
+<h3>方法 A: GUI で（簡単・戻しやすい）</h3>
+<ol><li><code>.md</code> ファイルを右クリック → <strong>アプリを開く</strong> → <strong>他のアプリを選ぶ</strong></li><li><strong>この PC 上でアプリを探す</strong> → <code>md2html-viewer.exe</code> を指定</li><li>「常にこのアプリを使う」にチェック</li></ol>
+<h3>方法 B: セットアッププログラムを使う（推奨）</h3>
+<p>同じフォルダの <strong><code>setup.cmd</code> をダブルクリック</strong>するだけです。</p>
+<pre><code>
+setup.cmd                ← .md を md2html-viewer.exe に関連付ける
+setup.cmd uninstall      ← 解除
+</code></pre>
+<ul><li><code>HKCU</code> のみに書き込みます。<strong>管理者権限は不要</strong></li><li>書き込む内容（実際に確認したドライラン出力）:</li></ul>
+<pre><code>
+HKCU\Software\Classes\.md                                = md2html.viewer
+HKCU\Software\Classes\md2html.viewer                     = Markdown ビューア
+HKCU\Software\Classes\md2html.viewer\shell\open\command  = "&lt;フォルダ&gt;\md2html-viewer.exe" "%1"
+</code></pre>
+<p>アイコンは <code>md2html-viewer.exe</code> 本体に埋め込まれているものを使います。</p>
+<p>（以前の版が <code>DefaultIcon</code> に <code>markdown.ico</code> を書いていた場合は、次に setup を</p>
+<p>実行したときに自動で削除します）</p>
+<ul><li>レジストリに書く前に内容を表示して確認を求めます。事前に中身だけ見たいときは</li></ul>
+<p><code>setup.cmd -DryRun</code></p>
+<ul><li>WebView2 Runtime が無い PC では、同じフォルダの <code>MicrosoftEdgeWebview2Setup.exe</code></li></ul>
+<p>を自動で起動します</p>
+<h3>方法 C: .reg を直接使う</h3>
+<p>別マシンにスクリプトを置きたくない場合。<code>&lt;PATH&gt;</code> を実際のパスに書き換えて</p>
+<p>ダブルクリックします（バックスラッシュは 2 本必要）。</p>
+<pre><code>
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Classes\.md]
+@="md2html.viewer"
+
+[HKEY_CURRENT_USER\Software\Classes\md2html.viewer\shell\open\command]
+@="\"&lt;PATH&gt;\\md2html-viewer.exe\" \"%1\""
+</code></pre>
+<p>解除は「設定 → アプリ → 既定のアプリ」から、または</p>
+<p><code>HKEY_CURRENT_USER\Software\Classes\.md</code> の既定値を削除します。</p>
+<hr>
+<h2>4. 設定ファイルの場所</h2>
+<p>設定（テーマ・左右幅・文字サイズなど）はここに保存されます。</p>
+<pre><code>
+%APPDATA%\md2html-viewer\settings.json
+</code></pre>
+<ul><li>設定を初期化したいときは、この <code>settings.json</code> を消す</li><li><strong>文書そのものはここに保存されません。</strong> 保存は Ctrl+S した先だけ</li></ul>
+<hr>
+<h2>5. 使い方メモ（最低限）</h2>
+<table><thead><tr><th>操作</th><th>方法</th></tr></thead><tbody><tr><td>開く / 保存 / 別名保存</td><td><code>Ctrl+O</code> / <code>Ctrl+S</code> / <code>Ctrl+Shift+S</code></td></tr><tr><td>HTML として書き出す</td><td>ツールバーの <strong>HTML 出力</strong></td></tr><tr><td>ライト / ダーク</td><td>🌙 ボタン（<code>auto → light → dark</code> の順）</td></tr><tr><td>左右のペイン入替</td><td><strong>⇄ 入替</strong> ボタン</td></tr><tr><td>文字サイズ</td><td><code>A−</code> / <code>A＋</code>、<strong>Shift を押しながら</strong>だとエディタ側</td></tr><tr><td>閉じるとき</td><td>未保存なら「はい(Y) 保存して閉じる / いいえ(N) 破棄 / キャンセル」</td></tr></tbody></table>
+<p>画像は同じフォルダの相対パスで書けばプレビューに出ます。</p>
+<p>リンククリックは画面を書き換えず、ブラウザや関連付けアプリで開きます。</p>
+<hr>
+<h2>6. アンインストール</h2>
+<p>プログラムファイルは無いです。次だけで消えます。</p>
+<ol><li><code>md2html-viewer.exe</code> を削除</li><li>設定が残っていれば <code>%APPDATA%\md2html-viewer</code> フォルダを削除</li><li>関連付けたなら「設定 → アプリ → 既定のアプリ」で <code>.md</code> を他のアプリに戻す</li></ol>
+<hr>
+<h2>7. うまくいかないとき</h2>
+<table><thead><tr><th>症状</th><th>対処</th></tr></thead><tbody><tr><td>ダブルクリックで起動しない</td><td>WebView2 Runtime が無い可能性。1 章を確認</td></tr><tr><td>SmartScreen が「アプリを実行できません」と出す</td><td><strong>詳細情報 → 実行</strong>。この exe は署名していないため毎回出ます。社内で配るなら署名を推奨</td></tr><tr><td>ウイルス対策ソフトに隔離される</td><td>PyInstaller の単一ファイル exe は誤検知されることがあります。除外設定、またはビルド側で <code>--onedir</code> にする</td></tr><tr><td>ウィンドウは開くが右側が真っ白</td><td>入力中の Markdown が壊れていないか確認。コンソール（後述のデバッグ起動）にエラーが出ます</td></tr><tr><td>画像だけ出ない</td><td><code>.md</code> からの相対パスを再確認。<code>Ctrl+O</code> で開いた場合のみ相対解決の基準がそのファイルのフォルダになります</td></tr></tbody></table>
+<h3>デバッグ起動（エラーを見たいとき）</h3>
+<pre><code>
+$env:MDV_DEBUG = "1"
+.\md2html-viewer.exe
+</code></pre>
+<p>開発者ツールが開き、JavaScript のエラーが見られます。</p>
+<hr>
+<h2>8. exe を再ビルドしたいとき（開発環境のみ）</h2>
+<p>Python 3.12 と <code>pywebview</code>、<code>pyinstaller</code> が入った PC で、</p>
+<p><code>mdviewer.py</code> と <code>md2html.py</code> が同じフォルダにある状態から:</p>
+<pre><code>
+pip install pywebview pyinstaller
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name md2html-viewer mdviewer.py
+</code></pre>
+<p><code>dist\md2html-viewer.exe</code> が出来上がります。ビルド作業用の</p>
+<p><code>build\</code> フォルダと <code>md2html-viewer.spec</code> ができますが、配布には要りません。</p>
+<hr>
+<h2>補足: exe 単体で動く理由</h2>
+<p><code>mdviewer.py</code> は <code>from md2html import CSS, convert</code> を静的 import しているため、</p>
+<p>PyInstaller がビルド時に <code>md2html.py</code> を捕捉して exe 内に取り込みます。</p>
+<p>実行時に外側の <code>md2html.py</code> を探しには行きません。</p>
+</main>
+</body>
+</html>

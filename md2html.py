@@ -1,0 +1,313 @@
+# -*- coding: utf-8 -*-
+"""Markdown → シンプルな HTML（依存パッケージなし・標準ライブラリのみ）。
+
+使い方:
+    python md2html.py README.md                    # README.html ができる
+    python md2html.py README.md docs/readme.html   # 出力先を指定
+    python md2html.py note.md out.html --title "メモ" --lang ja
+    python md2html.py note.md --mode dark          # 最初からダーク（読者は切替可）
+    python md2html.py note.md --mode light         # 最初からライト（読者は切替可）
+    python md2html.py note.md --no-toggle          # 切替ボタンを付けない
+    python md2html.py note.md --css theme.css      # デザインだけを差し替え（切替機構も無し）
+    python md2html.py note.md --fragment           # <html> 無しの中身だけ（埋め込み用）
+    type note.md | python md2html.py - -           # 標準入力 → 標準出力
+
+表示モード（既定 --mode auto）:
+    · 右上に ☀ / 🌙 のボタンが出る。押すと切り替わり、ブラウザに記憶される
+    · 記憶が無い間は OS の「ダークモード」設定に追随する
+    · --css を指定した場合は内蔵スタイルを使わないので、トグルもつきません
+
+対応する記法:
+    # 見出し（# 〜 ######） / --- 罫線 / 段落 / **太字** / *斜体* / `コード`
+    - ・* ・1. で始まる行（リスト。入れ子は未対応）
+    | セル | セル | の表（1行目が見出し）
+    > 引用
+    ``` で囲んだコードブロック（``` 以降の言語名は無視）
+    [テキスト](URL) と ![代替テキスト](画像パス)
+    （それ以外の Markdown — 注釈、作業リスト、Mermaid、数式など — は変換しません）
+
+Python から使うこともできます:
+    from md2html import convert, PAGE, CSS
+    html_text = PAGE % {"lang": "ja", "title": "メモ", "css": CSS,
+                        "theme_head": "", "theme_btn": "", "body": convert(src)}
+"""
+import argparse
+import html
+import io
+import os
+import re
+import sys
+
+CSS = """
+:root {
+  color-scheme: light;
+  --ink: #1c2430; --ink2: #5a6779; --h3: #2a3546; --strong: #12233d;
+  --bg: #f6f8fb; --paper: #ffffff; --line: #e3e8f0;
+  --blue: #2f6df6; --red: #d43c3c;
+  --code-bg: #eef2f8; --code-ink: #1f3b73;
+  --pre-bg: #101a2b; --pre-ink: #e8eefb;
+  --th-bg: #f2f5fa; --stripe: #fafbfd;
+  --bq-bg: #fdf4f4; --bq-ink: #6a3030;
+  --btn-bg: #f2f5fa; --btn-line: #dfe6f0; --btn-ink: #2a3546;
+  --shadow: 0 1px 3px rgba(20,30,50,.05);
+}
+html.dark {
+  color-scheme: dark;
+  --ink: #dfe6f1; --ink2: #98a6ba; --h3: #c9d4e3; --strong: #f2f6fb;
+  --bg: #0f141b; --paper: #161d27; --line: #2a3441;
+  --blue: #7aa2ff; --red: #ff7b6f;
+  --code-bg: #202b3b; --code-ink: #bcd2ff;
+  --pre-bg: #0b1119; --pre-ink: #d9e4f5;
+  --th-bg: #1d2635; --stripe: #19212c;
+  --bq-bg: #2a1c1c; --bq-ink: #eab9b1;
+  --btn-bg: #1d2635; --btn-line: #3a4759; --btn-ink: #cfd9e6;
+  --shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 20px 80px; color: var(--ink); background: var(--bg);
+  font: 15px/1.75 "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  transition: background-color .18s, color .18s; }
+main { max-width: 880px; margin: 0 auto; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 14px; padding: 34px 38px 44px; box-shadow: var(--shadow); }
+h1 { font-size: 27px; margin: 0 0 6px; letter-spacing: .01em; }
+h2 { font-size: 20px; margin: 34px 0 12px; padding-bottom: 7px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16.5px; margin: 24px 0 8px; color: var(--h3); }
+h4, h5, h6 { font-size: 15px; margin: 18px 0 6px; color: var(--h3); }
+p { margin: 10px 0; }
+a { color: var(--blue); }
+hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+ul, ol { margin: 10px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+img { max-width: 100%; height: auto; }
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono", monospace;
+  background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--code-ink); }
+pre { background: var(--pre-bg); color: var(--pre-ink); padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
+pre code { background: none; color: inherit; padding: 0; font-size: 12.8px; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--th-bg); font-weight: 700; }
+tr:nth-child(even) td { background: var(--stripe); }
+blockquote { margin: 14px 0; padding: 10px 16px; border-left: 4px solid var(--red);
+  background: var(--bq-bg); border-radius: 0 8px 8px 0; color: var(--bq-ink); }
+blockquote p { margin: 0; }
+strong { color: var(--strong); }
+.md-theme { position: fixed; top: 14px; right: 14px; z-index: 9;
+  border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
+  border-radius: 999px; padding: 6px 12px; font-size: 15px; line-height: 1; cursor: pointer; }
+.md-theme:hover { border-color: var(--blue); }
+@media print { .md-theme { display: none; } }
+"""
+
+# 最初の描画より前にクラスを当てる（白→黒のちらつきを防ぐ）＋ボタンの挙動
+THEME_HEAD = """<script>
+(function () {
+  var KEY = '%(key)s', DEF = '%(mode)s';
+  function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function isDark() {
+    var s = stored();
+    if (s) return s === 'dark';
+    if (DEF !== 'auto') return DEF === 'dark';
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function apply() {
+    var d = isDark();
+    document.documentElement.classList.toggle('dark', d);
+    var b = document.querySelector('.md-theme');
+    if (b) {
+      b.textContent = d ? '\u2600' : '\U0001F319';
+      b.title = d ? 'ライト表示にする' : 'ダーク表示にする';
+      b.setAttribute('aria-pressed', d ? 'true' : 'false');
+    }
+  }
+  document.documentElement.classList.toggle('dark', isDark());   /* 初回描画前 */
+  window.__mdTheme = { apply: apply, key: KEY };
+  document.addEventListener('DOMContentLoaded', function () {
+    apply();
+    var b = document.querySelector('.md-theme');
+    if (b) b.addEventListener('click', function () {
+      var d = !document.documentElement.classList.contains('dark');
+      try { localStorage.setItem(KEY, d ? 'dark' : 'light'); } catch (e) { }
+      apply();
+    });
+    if (window.matchMedia) {   /* 未選択の間だけ OS の切替に追随する */
+      try {
+        var mq = matchMedia('(prefers-color-scheme: dark)');
+        var f = function () { if (!stored()) apply(); };
+        if (mq.addEventListener) mq.addEventListener('change', f);
+        else if (mq.addListener) mq.addListener(f);
+      } catch (e) { }
+    }
+  });
+})();
+</script>"""
+
+THEME_BTN = '<button class="md-theme" aria-pressed="false" title="ダーク表示にする">🌙</button>'
+
+PAGE = ('<!DOCTYPE html>\n<html lang="%(lang)s">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<title>%(title)s</title>\n%(theme_head)s\n<style>%(css)s</style>\n</head>\n<body>\n'
+        '%(theme_btn)s\n<main>\n%(body)s\n</main>\n</body>\n</html>\n')
+
+SEP_LINE = re.compile(r"^\|[\s:|-]+\|$")
+HEAD_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+OL_RE = re.compile(r"^\d+[.)]\s+")
+
+
+def inline(s):
+    """1行分のインライン記法を HTML にする（コード内は触らない）。"""
+    s = html.escape(s, quote=False)
+    keep = []
+
+    def stash(frag):
+        keep.append(frag)
+        return "\x00%d\x00" % (len(keep) - 1)
+
+    s = re.sub(r"`([^`]+)`", lambda m: stash("<code>%s</code>" % m.group(1)), s)
+    s = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)",
+               lambda m: stash('<img alt="%s" src="%s">' % (m.group(1), m.group(2))), s)
+    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)",
+               lambda m: stash('<a href="%s">%s</a>' % (m.group(2), m.group(1))), s)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    # 「2 * 3 * 4」のような掛け算より日本語の *斜体* を優先する（\w は日本語にも効くので使わない）
+    s = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<em>\1</em>", s)
+    for i, frag in enumerate(keep):
+        s = s.replace("\x00%d\x00" % i, frag)
+    return s
+
+
+def _cells(line):
+    """表の1行をセルに割る。セル内の `\\|`（エスケープした縦棒）では割らない。"""
+    line = line.strip().strip("|")
+    parts = re.split(r"(?<!\\)\|", line)
+    return [c.strip().replace("\\|", "|") for c in parts]
+
+
+def convert(md):
+    """Markdown 文字列 → 本文（<main> の中身）だけの HTML 文字列。"""
+    out, para, ul, ol, table, pre = [], [], [], [], [], False
+
+    def flush(keep_ul=False, keep_ol=False, keep_table=False):
+        if para:
+            out.append("<p>%s</p>" % inline(" ".join(para)))
+            del para[:]
+        if ul and not keep_ul:
+            out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % inline(x) for x in ul))
+            del ul[:]
+        if ol and not keep_ol:
+            out.append("<ol>%s</ol>" % "".join("<li>%s</li>" % inline(x) for x in ol))
+            del ol[:]
+        if table and not keep_table:
+            head, rows = table[0], table[1:]
+            out.append("<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % (
+                "".join("<th>%s</th>" % inline(c) for c in head),
+                "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % inline(c) for c in r)
+                        for r in rows)))
+            del table[:]
+
+    for raw in md.replace("\r\n", "\n").split("\n"):
+        if raw.strip().startswith("```"):
+            flush()
+            if pre:
+                out.append("</code></pre>")
+                pre = False
+            else:
+                out.append("<pre><code>")
+                pre = True
+            continue
+        if pre:
+            out.append(html.escape(raw, quote=False))
+            continue
+        s = raw.strip()
+        if not s:
+            flush()
+            continue
+        if s.startswith("|"):
+            flush(keep_table=True)
+            if not SEP_LINE.match(s):
+                table.append(_cells(s))
+            continue
+        if s.startswith(("- ", "* ")) and not s.startswith("---"):
+            flush(keep_ul=True)
+            ul.append(s[2:])
+            continue
+        if OL_RE.match(s):
+            flush(keep_ol=True)
+            ol.append(OL_RE.sub("", s))
+            continue
+        flush()
+        m = HEAD_RE.match(s)
+        if m:
+            n = len(m.group(1))
+            out.append("<h%d>%s</h%d>" % (n, inline(m.group(2)), n))
+        elif s in ("---", "***", "___"):
+            out.append("<hr>")
+        elif s.startswith(">"):
+            out.append("<blockquote><p>%s</p></blockquote>" % inline(s.lstrip("> ").strip()))
+        else:
+            para.append(s)
+    flush()
+    if pre:
+        out.append("</code></pre>")
+    return "\n".join(out)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(
+        description="Markdown を単一の HTML に変換します（標準ライブラリのみ）。")
+    p.add_argument("src", help="入力 .md（'-' で標準入力）")
+    p.add_argument("dst", nargs="?", help="出力 .html（省略時は 入力.html、'-' で標準出力）")
+    p.add_argument("--title", help="HTML の <title>（省略時は最初の # 見出し、無ければファイル名）")
+    p.add_argument("--lang", default="ja", help="html 要素の lang 属性（既定: ja）")
+    p.add_argument("--css", help="既定のスタイルの代わりに使う .css ファイル（内蔵のモード切替は付きません）")
+    p.add_argument("--mode", choices=("auto", "light", "dark"), default="auto",
+                   help="初期の表示モード（既定 auto = OS に追随。読者の切替はブラウザに記憶されます）")
+    p.add_argument("--no-toggle", action="store_true",
+                   help="☀ / 🌙 の切替ボタンを付けない")
+    p.add_argument("--fragment", action="store_true",
+                   help="<html> の外枠を付けず、本文だけ出力する")
+    a = p.parse_args(argv)
+
+    text = sys.stdin.read() if a.src == "-" else open(a.src, encoding="utf-8").read()
+    body = convert(text)
+
+    title = a.title
+    if not title:
+        m = re.search(r"^#\s+(.+)$", text, re.M)
+        title = m.group(1).strip() if m else (
+            "README" if a.src == "-" else os.path.splitext(os.path.basename(a.src))[0])
+
+    # --css のときは内蔵スタイルを使わない＝モード切替機構もつけない（テーマ側の責任）
+    builtin = not a.css
+    css = open(a.css, encoding="utf-8").read() if a.css else CSS
+    use_theme = builtin and not a.no_toggle and not a.fragment
+    theme_head = THEME_HEAD % {"mode": a.mode, "key": "md2html-theme"} if use_theme else ""
+    theme_btn = THEME_BTN if use_theme else ""
+
+    if a.fragment:
+        result = body
+    else:
+        result = PAGE % {"lang": a.lang, "title": html.escape(title), "css": css,
+                         "theme_head": theme_head, "theme_btn": theme_btn, "body": body}
+
+    if a.dst in (None, "-"):
+        if a.dst is None and a.src != "-" and not a.fragment:
+            out = os.path.splitext(a.src)[0] + ".html"
+            open(out, "w", encoding="utf-8").write(result)
+            print("%s → %s（%d バイト）" % (a.src, out, len(result.encode("utf-8"))))
+        else:
+            # 標準入力、標準出力指定、--fragment はファイルを作らずに出す
+            try:
+                sys.stdout.reconfigure(encoding="utf-8")
+            except (AttributeError, io.UnsupportedOperation):
+                pass          # 呼び出し側が stdout を差し替えている場合がある
+            sys.stdout.write(result)
+    else:
+        d = os.path.dirname(a.dst)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        open(a.dst, "w", encoding="utf-8").write(result)
+        print("%s → %s（%d バイト）" % (a.src, a.dst, len(result.encode("utf-8"))))
+
+
+if __name__ == "__main__":
+    main()
