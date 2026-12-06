@@ -3,11 +3,6 @@
 Markdown を書くと右側に即座に HTML プレビューが出る、2 ペインの簡易エディタです。
 このフォルダの **`md2html-viewer.exe` 1 本**で動きます。Python は不要です。
 
-- 確認済み: 中身に `.md` と画像が入っただけの空っぽのフォルダで起動し、
-  `demo.md — md2html-viewer` というウィンドウが開くことまで確認しました
-  （`md2html.py` / `mdviewer.py` は置いていない状態でのテストです）
-- exe サイズ: 約 11.9 MB
-
 ---
 
 ## 1. 必要要件
@@ -95,8 +90,7 @@ HKCU\Software\Classes\md2html.viewer\shell\open\command  = "<フォルダ>\md2ht
 
 - レジストリに書く前に内容を表示して確認を求めます。事前に中身だけ見たいときは
   `setup.cmd -DryRun`
-- WebView2 Runtime が無い PC では、**同じフォルダに `MicrosoftEdgeWebview2Setup.exe` が
-  存在していれば自動で起動**します。存在しない場合はダウンロード URL を表示します
+- WebView2 Runtime が無い PC では、**同じフォルダに `MicrosoftEdgeWebview2Setup.exe` が存在していれば、自動でそのインストーラを起動して WebView2 のインストール画面を呼び出します**。後は画面の指示に従ってください。存在しない場合はダウンロード URL を表示します
 
 ### 方法 C: .reg を直接使う
 
@@ -139,7 +133,7 @@ Windows Registry Editor Version 5.00
 | HTML として書き出す | ツールバーの **HTML 出力** |
 | ライト / ダーク | 🌙 ボタン（`auto → light → dark` の順） |
 | 左右のペイン入替 | **⇄ 入替** ボタン |
-| 文字サイズ | `A−` / `A＋`、**Shift を押しながら**だとエディタ側 |
+| 文字サイズ | `A−` / `A＋`、**Shift を押しながら**だとエディタ側。**`Ctrl` + ホイール**だとカーソル下のペインが即変更 |
 | 閉じるとき | 未保存なら「はい(Y) 保存して閉じる / いいえ(N) 破棄 / キャンセル」 |
 
 画像は同じフォルダの相対パスで書けばプレビューに出ます。

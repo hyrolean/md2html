@@ -6,7 +6,7 @@
 <title>md2html-viewer 導入手順（別 PC 編）</title>
 <script>
 (function () {
-  var KEY = 'md2html-theme', DEF = 'dark';
+  var KEY = 'md2html-theme', DEF = 'auto';
   function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function isDark() {
     var s = stored();
@@ -111,10 +111,6 @@ strong { color: var(--strong); }
 <h1>md2html-viewer 導入手順（別 PC 編）</h1>
 <p>Markdown を書くと右側に即座に HTML プレビューが出る、2 ペインの簡易エディタです。</p>
 <p>このフォルダの <strong><code>md2html-viewer.exe</code> 1 本</strong>で動きます。Python は不要です。</p>
-<ul><li>確認済み: 中身に <code>.md</code> と画像が入っただけの空っぽのフォルダで起動し、</li></ul>
-<p><code>demo.md — md2html-viewer</code> というウィンドウが開くことまで確認しました</p>
-<p>（<code>md2html.py</code> / <code>mdviewer.py</code> は置いていない状態でのテストです）</p>
-<ul><li>exe サイズ: 約 11.6 MB</li></ul>
 <hr>
 <h2>1. 必要要件</h2>
 <table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>OS</td><td>Windows 10 / 11（64bit）</td></tr><tr><td>WebView2 Runtime</td><td><strong>必須</strong>。Edge を使う PC ならたいてい入っています</td></tr><tr><td>Python</td><td>不要</td></tr></tbody></table>
@@ -123,7 +119,7 @@ strong { color: var(--strong); }
 Get-ChildItem "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017215-FE20-4188-BAE3-EA02E9E6F15F}" -EA SilentlyContinue
 </code></pre>
 <p>何も出なければ未インストールです。次の公式インストーラを一度入れてください。</p>
-<ul><li>Microsoft Edge WebView2 Runtime: &lt;https://developer.microsoft.com/microsoft-edge/webview2/&gt;</li></ul>
+<ul><li>Microsoft Edge WebView2 Runtime: <a href="https://developer.microsoft.com/microsoft-edge/webview2/">https://developer.microsoft.com/microsoft-edge/webview2/</a></li></ul>
 <hr>
 <h2>2. 導入（コピーするだけ）</h2>
 <p>インストールプログラムはありません。好きな場所に置くだけで使えます。</p>
@@ -169,8 +165,7 @@ HKCU\Software\Classes\md2html.viewer\shell\open\command  = "&lt;フォルダ&gt;
 <p>実行したときに自動で削除します）</p>
 <ul><li>レジストリに書く前に内容を表示して確認を求めます。事前に中身だけ見たいときは</li></ul>
 <p><code>setup.cmd -DryRun</code></p>
-<ul><li>WebView2 Runtime が無い PC では、同じフォルダの <code>MicrosoftEdgeWebview2Setup.exe</code></li></ul>
-<p>を自動で起動します</p>
+<ul><li>WebView2 Runtime が無い PC では、<strong>同じフォルダに <code>MicrosoftEdgeWebview2Setup.exe</code> が存在していれば、自動でそのインストーラを起動して WebView2 のインストール画面を呼び出します</strong>。後は画面の指示に従ってください。存在しない場合はダウンロード URL を表示します</li></ul>
 <h3>方法 C: .reg を直接使う</h3>
 <p>別マシンにスクリプトを置きたくない場合。<code>&lt;PATH&gt;</code> を実際のパスに書き換えて</p>
 <p>ダブルクリックします（バックスラッシュは 2 本必要）。</p>
@@ -194,7 +189,7 @@ Windows Registry Editor Version 5.00
 <ul><li>設定を初期化したいときは、この <code>settings.json</code> を消す</li><li><strong>文書そのものはここに保存されません。</strong> 保存は Ctrl+S した先だけ</li></ul>
 <hr>
 <h2>5. 使い方メモ（最低限）</h2>
-<table><thead><tr><th>操作</th><th>方法</th></tr></thead><tbody><tr><td>開く / 保存 / 別名保存</td><td><code>Ctrl+O</code> / <code>Ctrl+S</code> / <code>Ctrl+Shift+S</code></td></tr><tr><td>HTML として書き出す</td><td>ツールバーの <strong>HTML 出力</strong></td></tr><tr><td>ライト / ダーク</td><td>🌙 ボタン（<code>auto → light → dark</code> の順）</td></tr><tr><td>左右のペイン入替</td><td><strong>⇄ 入替</strong> ボタン</td></tr><tr><td>文字サイズ</td><td><code>A−</code> / <code>A＋</code>、<strong>Shift を押しながら</strong>だとエディタ側</td></tr><tr><td>閉じるとき</td><td>未保存なら「はい(Y) 保存して閉じる / いいえ(N) 破棄 / キャンセル」</td></tr></tbody></table>
+<table><thead><tr><th>操作</th><th>方法</th></tr></thead><tbody><tr><td>開く / 保存 / 別名保存</td><td><code>Ctrl+O</code> / <code>Ctrl+S</code> / <code>Ctrl+Shift+S</code></td></tr><tr><td>HTML として書き出す</td><td>ツールバーの <strong>HTML 出力</strong></td></tr><tr><td>ライト / ダーク</td><td>🌙 ボタン（<code>auto → light → dark</code> の順）</td></tr><tr><td>左右のペイン入替</td><td><strong>⇄ 入替</strong> ボタン</td></tr><tr><td>文字サイズ</td><td><code>A−</code> / <code>A＋</code>、<strong>Shift を押しながら</strong>だとエディタ側。<strong><code>Ctrl</code> + ホイール</strong>だとカーソル下のペインが即変更</td></tr><tr><td>閉じるとき</td><td>未保存なら「はい(Y) 保存して閉じる / いいえ(N) 破棄 / キャンセル」</td></tr></tbody></table>
 <p>画像は同じフォルダの相対パスで書けばプレビューに出ます。</p>
 <p>リンククリックは画面を書き換えず、ブラウザや関連付けアプリで開きます。</p>
 <hr>

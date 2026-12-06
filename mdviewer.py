@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from md2html import CSS, convert  # noqa: E402
 
 APP_NAME = "md2html-viewer"
-APP_VERSION = "0.1.0"     # version_info.txt の FileVersion / ProductVersion と揃える
+APP_VERSION = "0.1.1"     # version_info.txt の FileVersion / ProductVersion と揃える
 # pywebview 6 の parse_file_type は "説明 (*.a;*.b)" 形式のみ可（"説明|*.a" 形式は不可）
 FILE_TYPES = ["Markdown (*.md;*.markdown;*.mdown;*.txt)",
               "すべてのファイル (*.*)"]
@@ -252,6 +252,7 @@ class Api:
             return {"error": str(exc)}
         self.dirty = False
         self.text = text
+        self._title()            # ← Ctrl+S でタイトルバーの " *" を消す(ここを通さないといつまでも残った)
         return {"path": path, "bytes": len(text.encode("utf-8"))}
 
     def set_dirty(self, flag):
@@ -409,10 +410,10 @@ footer b { color: var(--ink); font-weight: 600; }
   <button id="b-swap" title="左右のペインを入れ替える">⇄ 入替</button>
   <span class="sep"></span>
   <span class="label">表示</span>
-  <button id="b-minus" title="文字を小さく（Shift で押すとエディタ）">A−</button>
-  <button id="b-plus" title="文字を大きく（Shift で押すとエディタ）">A＋</button>
+  <button id="b-minus" title="文字を小さく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A−</button>
+  <button id="b-plus" title="文字を大きく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A＋</button>
   <span class="grow"></span>
-  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Shift+A± エディタサイズ</span>
+  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Ctrl+ホイール でカーソル下の文字サイズ</span>
 </header>
 <main class="app">
   <div id="editor"><textarea id="md" spellcheck="false" placeholder="# ここに Markdown を入力"></textarea></div>
@@ -605,8 +606,33 @@ $('b-wide').onclick = function () { S.settings.wide = !S.settings.wide; apiCall(
 $('b-swap').onclick = function () { S.settings.reverse = !S.settings.reverse; apiCall('set_setting','reverse',S.settings.reverse); applyRev(); msg(S.settings.reverse ? 'エディタを右に移動しました' : 'エディタを左に戻しました'); };
 $('b-minus').onclick = function (e) { e.shiftKey ? setEFont(S.settings.editor_font - 1) : setSize(S.settings.font - 1); };
 $('b-plus').onclick  = function (e) { e.shiftKey ? setEFont(S.settings.editor_font + 1) : setSize(S.settings.font + 1); };
-function setSize(px) { px = Math.max(10, Math.min(30, px)); S.settings.font = px; $('preview-wrap').style.fontSize = px + 'px'; apiCall('set_setting','font',px); msg('表示サイズ: ' + px + 'px'); }
-function setEFont(px) { px = Math.max(10, Math.min(30, px)); S.settings.editor_font = px; $('md').style.fontSize = px + 'px'; apiCall('set_setting','editor_font',px); msg('エディタサイズ: ' + px + 'px'); }
+function setSize(px) { px = Math.max(10, Math.min(30, px)); S.settings.font = px; $('preview-wrap').style.fontSize = px + 'px'; queueSave('font', px); msg('表示サイズ: ' + px + 'px'); }
+function setEFont(px) { px = Math.max(10, Math.min(30, px)); S.settings.editor_font = px; $('md').style.fontSize = px + 'px'; queueSave('editor_font', px); msg('エディタサイズ: ' + px + 'px'); }
+
+/* ---- Ctrl + ホイール = カーソル下ペインの文字サイズをリアルタイムに ----
+   WebView2 自身のページズーム（Ctrl+ホイールでも効く）より先に処理したいので capture: true。
+   preventDefault しないとアプリのズームと二重に変化する。 */
+var saveTimers = {};
+function queueSave(key, val) {           /* 見かけは即反映、settings.json への書き込みはまとめる */
+  if (saveTimers[key]) clearTimeout(saveTimers[key]);
+  saveTimers[key] = setTimeout(function () { saveTimers[key] = null; apiCall('set_setting', key, val); }, 250);
+}
+function overEditor(ev) {
+  var el = document.elementFromPoint(ev.clientX, ev.clientY);
+  if (!el) return null;
+  if (el.closest && el.closest('#md')) return 'editor';
+  if (el.closest && el.closest('#preview-wrap')) return 'preview';
+  return null;                            /* ヘッダ・フッタ上は無視（スクロールを奪わない） */
+}
+document.addEventListener('wheel', function (ev) {
+  if (!ev.ctrlKey) return;
+  var pane = overEditor(ev);
+  if (!pane) return;
+  ev.preventDefault();
+  var step = ev.deltaY < 0 ? 1 : -1;      /* ホイール奥へ＝大きく */
+  if (step > 0) { pane === 'editor' ? setEFont(S.settings.editor_font + 1) : setSize(S.settings.font + 1); }
+  else          { pane === 'editor' ? setEFont(S.settings.editor_font - 1) : setSize(S.settings.font - 1); }
+}, { capture: true, passive: false });
 
 /* ---- スクロール同期 ---- */
 var syncing = 0;

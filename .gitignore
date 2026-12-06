@@ -1,0 +1,20 @@
+# build artifacts
+*.exe
+build/
+dist/
+*.spec
+__pycache__/
+
+# working scripts (local only)
+gitcopy.bat
+
+# work log (private, never publish)
+transit.md
+
+# scratch / work-in-progress (leading underscore).
+# already-tracked files such as _mk_icon.py are unaffected by this rule.
+_*
+
+# misc
+*.log
+Thumbs.db
