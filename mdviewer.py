@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from md2html import CSS, convert  # noqa: E402
 
 APP_NAME = "md2html-viewer"
-APP_VERSION = "0.1.1"     # version_info.txt の FileVersion / ProductVersion と揃える
+APP_VERSION = "0.1.2"     # version_info.txt の FileVersion / ProductVersion と揃える
 # pywebview 6 の parse_file_type は "説明 (*.a;*.b)" 形式のみ可（"説明|*.a" 形式は不可）
 FILE_TYPES = ["Markdown (*.md;*.markdown;*.mdown;*.txt)",
               "すべてのファイル (*.*)"]
@@ -37,6 +37,7 @@ DEFAULTS = {
     "wide": False,          # プレビューを全幅にする
     "wrap": True,           # エディタを折り返す
     "reverse": False,       # 左右のペインを入れ替える（エディタを右に）
+    "view_only": False,     # 単一ペイン（md ビュアーのみ）。True でエディタ非表示・読み取り専用
 }
 
 
@@ -384,6 +385,9 @@ main.app.rev #md { border-right: none; border-left: 1px solid var(--line); }
 #md.nowrap { white-space: pre; overflow-x: auto; }
 #splitter { flex: 0 0 6px; cursor: col-resize; background: var(--line); }
 #splitter:hover, #splitter.on { background: var(--blue); }
+/* 単一ペイン（md ビュアーのみ）: エディタと仕切りを消してプレビューをフル幅に */
+main.app.view #editor, main.app.view #splitter { display: none; }
+main.app.view #preview-wrap { flex: 1 1 auto; }
 #preview-wrap { flex: 1 1 auto; overflow: auto; min-width: 120px; }
 #preview-wrap main { display: block; max-width: 880px; margin: 18px auto; padding: 24px 30px 40px;
   background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
@@ -408,12 +412,13 @@ footer b { color: var(--ink); font-weight: 600; }
   <button id="b-wrap" title="エディタの折り返し">↩ 折返し</button>
   <button id="b-wide" title="プレビューを全幅にする">⇔ 全幅</button>
   <button id="b-swap" title="左右のペインを入れ替える">⇄ 入替</button>
+  <button id="b-view" title="ビューのみ／2 ペインを切替（F2）">👁 ビュー</button>
   <span class="sep"></span>
   <span class="label">表示</span>
   <button id="b-minus" title="文字を小さく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A−</button>
   <button id="b-plus" title="文字を大きく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A＋</button>
   <span class="grow"></span>
-  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Ctrl+ホイール でカーソル下の文字サイズ</span>
+  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Ctrl+ホイール 文字サイズ / F2 ビューのみ</span>
 </header>
 <main class="app">
   <div id="editor"><textarea id="md" spellcheck="false" placeholder="# ここに Markdown を入力"></textarea></div>
@@ -541,6 +546,7 @@ function init() {
     $('b-wrap').style.borderColor = S.settings.wrap ? 'var(--blue)' : '';
     $('b-wide').style.borderColor = S.settings.wide ? 'var(--blue)' : '';
     applyRev();
+    applyView();
     applyTheme();
     render();
   });
@@ -550,8 +556,26 @@ function applyRev() {
   $('b-swap').style.borderColor = S.settings.reverse ? 'var(--blue)' : '';
   $('b-swap').textContent = S.settings.reverse ? '⇄ 入替✓' : '⇄ 入替';
 }
+/* ---- 単一ペイン（md ビュアーのみ） ---- */
+function applyView() {
+  var v = !!S.settings.view_only;
+  document.querySelector('main.app').classList.toggle('view', v);
+  $('md').readOnly = v;                       // 隠れても打ち込みが抜けないように二重に止める
+  if (v && document.activeElement === $('md')) $('md').blur();
+  var b = $('b-view');
+  b.style.borderColor = v ? 'var(--blue)' : '';
+  b.textContent = v ? '👁 ビュー✓' : '👁 ビュー';
+  /* 保存はビューのままでも効かせる（見ながら「これでいい！」で Ctrl+S できる）。
+     打てないだけで、開いている文書を書くこと自体は壊さない。 */
+}
+function toggleView() {
+  S.settings.view_only = !S.settings.view_only;
+  apiCall('set_setting', 'view_only', S.settings.view_only);
+  applyView();
+  msg(S.settings.view_only ? 'ビューのみに切り替えました（F2 で戻ります）'
+                           : '2 ペインに戻しました');
+}
 window.addEventListener('pywebviewready', init);
-
 /* ---- イベント ---- */
 $('md').addEventListener('input', schedule);
 ['input', 'keyup', 'click', 'select', 'focus'].forEach(function (ev) {
@@ -570,6 +594,7 @@ $('md').addEventListener('keydown', function (e) {
   }
 });
 document.addEventListener('keydown', function (e) {
+  if (e.key === 'F2') { e.preventDefault(); toggleView(); return; }   // Ctrl とは無関係で使える
   if (!(e.ctrlKey || e.metaKey)) return;
   var k = e.key.toLowerCase();
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
@@ -604,6 +629,7 @@ $('b-sync').onclick = function () { S.settings.sync_scroll = !S.settings.sync_sc
 $('b-wrap').onclick = function () { S.settings.wrap = !S.settings.wrap; apiCall('set_setting','wrap',S.settings.wrap); $('md').classList.toggle('nowrap', !S.settings.wrap); this.style.borderColor = S.settings.wrap ? 'var(--blue)' : ''; };
 $('b-wide').onclick = function () { S.settings.wide = !S.settings.wide; apiCall('set_setting','wide',S.settings.wide); $('preview-wrap').classList.toggle('wide', S.settings.wide); this.style.borderColor = S.settings.wide ? 'var(--blue)' : ''; };
 $('b-swap').onclick = function () { S.settings.reverse = !S.settings.reverse; apiCall('set_setting','reverse',S.settings.reverse); applyRev(); msg(S.settings.reverse ? 'エディタを右に移動しました' : 'エディタを左に戻しました'); };
+$('b-view').onclick = toggleView;
 $('b-minus').onclick = function (e) { e.shiftKey ? setEFont(S.settings.editor_font - 1) : setSize(S.settings.font - 1); };
 $('b-plus').onclick  = function (e) { e.shiftKey ? setEFont(S.settings.editor_font + 1) : setSize(S.settings.font + 1); };
 function setSize(px) { px = Math.max(10, Math.min(30, px)); S.settings.font = px; $('preview-wrap').style.fontSize = px + 'px'; queueSave('font', px); msg('表示サイズ: ' + px + 'px'); }
