@@ -86,7 +86,13 @@ hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
 ul, ol { margin: 10px 0; padding-left: 22px; }
 li { margin: 4px 0; }
 img { max-width: 100%; height: auto; }
-code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono", monospace;
+/* 日本語を含むコードのためのフォント順。
+   SFMono / Consolas / Osaka-Mono はいずれも日本語グリフを持たない。
+   画面ではブラウザが暗黙にフォールバックするが、**印刷では fall back せず豆腐になる**
+   （実測: 印刷プレビューでコードブロック内の日本語だけ化けた）。
+   → 日本語を持つ固定ピッチフォンドを明示して、画面と印刷の見えを揃える。 */
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono",
+       "MS Gothic", "Meiryo", monospace;
   background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--code-ink); }
 pre { background: var(--pre-bg); color: var(--pre-ink); padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
 pre code { background: none; color: inherit; padding: 0; font-size: 12.8px; }
@@ -102,7 +108,25 @@ strong { color: var(--strong); }
   border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
   border-radius: 999px; padding: 6px 12px; font-size: 15px; line-height: 1; cursor: pointer; }
 .md-theme:hover { border-color: var(--blue); }
-@media print { .md-theme { display: none; } }
+@media print {
+  .md-theme { display: none; }
+  /* 印刷/PDF では日本語の自動フォールバックが効かず、コード内の日本語だけ別字になることがある。
+     印刷時だけは本文と同じ日本語フォントに固定して回避する。 */
+  pre, code { font-family: "Yu Gothic UI", Meiryo, "Hiragino Kaku Gothic ProN", "MS PGothic", sans-serif; }
+}
+
+pre code .c { color:#9fb0c3; font-style:italic; }
+pre code .k { color:#8fb4ff; font-weight:600; }
+pre code .v { color:#ffa99a; }
+pre code .s { color:#7fd8a6; }
+pre code .n { color:#e0b070; }
+@media print {
+  pre code .c { color:#4d5a6b; }
+  pre code .k { color:#133d9c; }
+  pre code .v { color:#9c1f1f; }
+  pre code .s { color:#0f5c34; }
+  pre code .n { color:#6b3a00; }
+}
 </style>
 </head>
 <body>
@@ -115,32 +139,24 @@ strong { color: var(--strong); }
 <h2>1. 必要要件</h2>
 <table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody><tr><td>OS</td><td>Windows 10 / 11（64bit）</td></tr><tr><td>WebView2 Runtime</td><td><strong>必須</strong>。Edge を使う PC ならたいてい入っています</td></tr><tr><td>Python</td><td>不要</td></tr></tbody></table>
 <p>WebView2 が入っているかの確認（PowerShell）:</p>
-<pre><code>
-Get-ChildItem "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017215-FE20-4188-BAE3-EA02E9E6F15F}" -EA SilentlyContinue
-</code></pre>
+<pre><code class="language-powershell">Get-ChildItem "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017215-FE20-4188-BAE3-EA02E9E6F15F}" -EA SilentlyContinue</code></pre>
 <p>何も出なければ未インストールです。次の公式インストーラを一度入れてください。</p>
 <ul><li>Microsoft Edge WebView2 Runtime: <a href="https://developer.microsoft.com/microsoft-edge/webview2/">https://developer.microsoft.com/microsoft-edge/webview2/</a></li></ul>
 <hr>
 <h2>2. 導入（コピーするだけ）</h2>
 <p>インストールプログラムはありません。好きな場所に置くだけで使えます。</p>
-<pre><code>
-# 例: C:\Tools\md2html-viewer に置く
+<pre><code class="language-powershell"># 例: C:\Tools\md2html-viewer に置く
 New-Item -ItemType Directory C:\Tools\md2html-viewer -Force | Out-Null
-Copy-Item .\md2html-viewer.exe C:\Tools\md2html-viewer\
-</code></pre>
+Copy-Item .\md2html-viewer.exe C:\Tools\md2html-viewer\</code></pre>
 <p>起動:</p>
-<pre><code>
-C:\Tools\md2html-viewer\md2html-viewer.exe            # 空文書で起動
-C:\Tools\md2html-viewer\md2html-viewer.exe D:\notes\hogehoge.md
-</code></pre>
+<pre><code class="language-powershell">C:\Tools\md2html-viewer\md2html-viewer.exe            # 空文書で起動
+C:\Tools\md2html-viewer\md2html-viewer.exe D:\notes\hogehoge.md</code></pre>
 <p>デスクトップにショートカットを作るなら、エクスプローラーで exe を</p>
 <p>右クリック → <strong>その他</strong> → <strong>ショートカットの作成</strong>、または:</p>
-<pre><code>
-$ws = New-Object -ComObject WScript.Shell
+<pre><code class="language-powershell">$ws = New-Object -ComObject WScript.Shell
 $sc = $ws.CreateShortcut("$env:USERPROFILE\Desktop\md2html-viewer.lnk")
 $sc.TargetPath = "C:\Tools\md2html-viewer\md2html-viewer.exe"
-$sc.Save()
-</code></pre>
+$sc.Save()</code></pre>
 <blockquote><p><strong>置き場所のヒント</strong>: exe を自分のドキュメントフォルダなど「常に置く場所」に</p></blockquote>
 <blockquote><p>置くと、まだ保存していない文書で相対パスの画像を開いたときの基準がそこになります。</p></blockquote>
 <blockquote><p>（一度保存した <code>.md</code> で開く場合は、その <code>.md</code> のあるフォルダが基準になります）</p></blockquote>
@@ -150,16 +166,16 @@ $sc.Save()
 <ol><li><code>.md</code> ファイルを右クリック → <strong>アプリを開く</strong> → <strong>他のアプリを選ぶ</strong></li><li><strong>この PC 上でアプリを探す</strong> → <code>md2html-viewer.exe</code> を指定</li><li>「常にこのアプリを使う」にチェック</li></ol>
 <h3>方法 B: セットアッププログラムを使う（推奨）</h3>
 <p>同じフォルダの <strong><code>setup.cmd</code> をダブルクリック</strong>するだけです。</p>
-<pre><code>
-setup.cmd                ← .md を md2html-viewer.exe に関連付ける
-setup.cmd uninstall      ← 解除
-</code></pre>
+<pre><code>setup.cmd                     ← .md を md2html-viewer.exe に関連付ける
+setup.cmd uninstall           ← 解除（設定フォルダは残します）
+setup.cmd uninstall clean     ← 解除 ＋ %APPDATA%\md2html-viewer も削除
+setup.cmd clean               ← 設定フォルダだけを削除</code></pre>
+<p><code>clean</code> を付けると設定フォルダ（<code>settings.json</code> など）を<strong>削除前に中身を表示して</strong>確認を求めます。</p>
+<p><strong>取り戻せません。</strong> 文書ファイルはここには無いので、消えるのは設定だけです。</p>
 <ul><li><code>HKCU</code> のみに書き込みます。<strong>管理者権限は不要</strong></li><li>書き込む内容（実際に確認したドライラン出力）:</li></ul>
-<pre><code>
-HKCU\Software\Classes\.md                                = md2html.viewer
+<pre><code>HKCU\Software\Classes\.md                                = md2html.viewer
 HKCU\Software\Classes\md2html.viewer                     = Markdown ビューア
-HKCU\Software\Classes\md2html.viewer\shell\open\command  = "&lt;フォルダ&gt;\md2html-viewer.exe" "%1"
-</code></pre>
+HKCU\Software\Classes\md2html.viewer\shell\open\command  = "&lt;フォルダ&gt;\md2html-viewer.exe" "%1"</code></pre>
 <p>アイコンは <code>md2html-viewer.exe</code> 本体に埋め込まれているものを使います。</p>
 <p>（以前の版が <code>DefaultIcon</code> に <code>markdown.ico</code> を書いていた場合は、次に setup を</p>
 <p>実行したときに自動で削除します）</p>
@@ -169,24 +185,20 @@ HKCU\Software\Classes\md2html.viewer\shell\open\command  = "&lt;フォルダ&gt;
 <h3>方法 C: .reg を直接使う</h3>
 <p>別マシンにスクリプトを置きたくない場合。<code>&lt;PATH&gt;</code> を実際のパスに書き換えて</p>
 <p>ダブルクリックします（バックスラッシュは 2 本必要）。</p>
-<pre><code>
-Windows Registry Editor Version 5.00
+<pre><code>Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\Software\Classes\.md]
 @="md2html.viewer"
 
 [HKEY_CURRENT_USER\Software\Classes\md2html.viewer\shell\open\command]
-@="\"&lt;PATH&gt;\\md2html-viewer.exe\" \"%1\""
-</code></pre>
+@="\"&lt;PATH&gt;\\md2html-viewer.exe\" \"%1\""</code></pre>
 <p>解除は「設定 → アプリ → 既定のアプリ」から、または</p>
 <p><code>HKEY_CURRENT_USER\Software\Classes\.md</code> の既定値を削除します。</p>
 <hr>
 <h2>4. 設定ファイルの場所</h2>
 <p>設定（テーマ・左右幅・文字サイズなど）はここに保存されます。</p>
-<pre><code>
-%APPDATA%\md2html-viewer\settings.json
-</code></pre>
-<ul><li>設定を初期化したいときは、この <code>settings.json</code> を消す</li><li><strong>文書そのものはここに保存されません。</strong> 保存は Ctrl+S した先だけ</li></ul>
+<pre><code>%APPDATA%\md2html-viewer\settings.json</code></pre>
+<ul><li>設定を初期化したいときは、この <code>settings.json</code> を消す（または <code>setup.cmd clean</code>）</li><li><strong>文書そのものはここに保存されません。</strong> 保存は Ctrl+S した先だけ</li></ul>
 <hr>
 <h2>5. 使い方メモ（最低限）</h2>
 <table><thead><tr><th>操作</th><th>方法</th></tr></thead><tbody><tr><td>開く / 保存 / 別名保存</td><td><code>Ctrl+O</code> / <code>Ctrl+S</code> / <code>Ctrl+Shift+S</code></td></tr><tr><td>HTML として書き出す</td><td>ツールバーの <strong>HTML 出力</strong></td></tr><tr><td>ライト / ダーク</td><td>🌙 ボタン（<code>auto → light → dark</code> の順）</td></tr><tr><td>左右のペイン入替</td><td><strong>⇄ 入替</strong> ボタン</td></tr><tr><td>文字サイズ</td><td><code>A−</code> / <code>A＋</code>、<strong>Shift を押しながら</strong>だとエディタ側。<strong><code>Ctrl</code> + ホイール</strong>だとカーソル下のペインが即変更</td></tr><tr><td>閉じるとき</td><td>未保存なら「はい(Y) 保存して閉じる / いいえ(N) 破棄 / キャンセル」</td></tr></tbody></table>
@@ -200,19 +212,15 @@ Windows Registry Editor Version 5.00
 <h2>7. うまくいかないとき</h2>
 <table><thead><tr><th>症状</th><th>対処</th></tr></thead><tbody><tr><td>ダブルクリックで起動しない</td><td>WebView2 Runtime が無い可能性。1 章を確認</td></tr><tr><td>SmartScreen が「アプリを実行できません」と出す</td><td><strong>詳細情報 → 実行</strong>。この exe は署名していないため毎回出ます。社内で配るなら署名を推奨</td></tr><tr><td>ウイルス対策ソフトに隔離される</td><td>PyInstaller の単一ファイル exe は誤検知されることがあります。除外設定、またはビルド側で <code>--onedir</code> にする</td></tr><tr><td>ウィンドウは開くが右側が真っ白</td><td>入力中の Markdown が壊れていないか確認。コンソール（後述のデバッグ起動）にエラーが出ます</td></tr><tr><td>画像だけ出ない</td><td><code>.md</code> からの相対パスを再確認。<code>Ctrl+O</code> で開いた場合のみ相対解決の基準がそのファイルのフォルダになります</td></tr></tbody></table>
 <h3>デバッグ起動（エラーを見たいとき）</h3>
-<pre><code>
-$env:MDV_DEBUG = "1"
-.\md2html-viewer.exe
-</code></pre>
+<pre><code class="language-powershell">$env:MDV_DEBUG = "1"
+.\md2html-viewer.exe</code></pre>
 <p>開発者ツールが開き、JavaScript のエラーが見られます。</p>
 <hr>
 <h2>8. exe を再ビルドしたいとき（開発環境のみ）</h2>
 <p>Python 3.12 と <code>pywebview</code>、<code>pyinstaller</code> が入った PC で、</p>
 <p><code>mdviewer.py</code> と <code>md2html.py</code> が同じフォルダにある状態から:</p>
-<pre><code>
-pip install pywebview pyinstaller
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name md2html-viewer mdviewer.py
-</code></pre>
+<pre><code class="language-powershell">pip install pywebview pyinstaller
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name md2html-viewer mdviewer.py</code></pre>
 <p><code>dist\md2html-viewer.exe</code> が出来上がります。ビルド作業用の</p>
 <p><code>build\</code> フォルダと <code>md2html-viewer.spec</code> ができますが、配布には要りません。</p>
 <hr>
@@ -221,5 +229,115 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name md2html-vi
 <p>PyInstaller がビルド時に <code>md2html.py</code> を捕捉して exe 内に取り込みます。</p>
 <p>実行時に外側の <code>md2html.py</code> を探しには行きません。</p>
 </main>
+<script>
+
+var HL_RULES = {
+  bat: [
+    ['c', /^(?:rem\b|::)[^\n]*/i],
+    ['s', /^"[^"]*"/],
+    ['v', /^%[^%\s]*%|^![A-Za-z_][A-Za-z0-9_]*!|^~[~dp][A-Za-z0-9]?(?::[tadx]=)?[^%\s]*%?/],
+    ['k', /^@(?:echo|setlocal|endlocal|exit|call|goto|if|for|set|title|pushd|popd)\b/i],
+    ['k', /^\.bat\b|^\.cmd\b/i],
+    ['n', /^\/[A-Za-z]\b/]
+  ],
+  sh: [
+    ['c', /^#[^\n]*/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['v', /^\$\{[^}]*\}|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
+    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
+    ['k', /^\[\[?|]]\?/]
+  ],
+  json: [
+    ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
+    ['k', /^"[^"]*"(?=\s*:)/],
+    ['s', /^"[^"]*"/],
+    ['v', /^(?:true|false|null)\b/],
+    ['n', /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/]
+  ],
+  ini: [
+    ['c', /^[;#][^\n]*/],
+    ['k', /^\[[^\]\n]*\]/],
+    ['v', /^[A-Za-z0-9_.\-]+(?=\s*=)/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['n', /^-?\d+(?:\.\d+)?/]
+  ],
+  python: [
+    ['c', /^#[^\n]*/],
+    ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
+    ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
+    ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
+    ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
+    ['k', /^(?:True|False|None)\b/],
+    ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
+    ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
+  ]
+};
+function hlEsc(t) {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function hlRun(text, rules) {
+  var out = '', rest = text, hit, i, m;
+  while (rest.length) {
+    hit = null;
+    for (i = 0; i < rules.length; i++) {
+      m = rules[i][1].exec(rest);
+      if (m && m[0].length) { hit = [rules[i][0], m[0]]; break; }
+    }
+    if (!hit) { out += hlEsc(rest.charAt(0)); rest = rest.slice(1); continue; }
+    out += '<span class="' + hit[0] + '">' + hlEsc(hit[1]) + '</span>';
+    rest = rest.slice(hit[1].length);
+  }
+  return out;
+}
+function hlBlocks(root) {
+  return (root || document).querySelectorAll('pre code[class^="language-"]');
+}
+function hlEnabled() {
+  return document.documentElement.getAttribute('data-hl') !== 'off';
+}
+function hlApply(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (b.dataset.hl) continue;                    // 加工済みをもう一度触らない（無限ループ防止）
+    var lang = b.className.replace('language-', '').split(/\s+/)[0];
+    var rules = HL_RULES[lang];
+    if (rules) {
+      b.dataset.raw = b.textContent;               // off のときに戻す元
+      b.dataset.hl = lang;
+      b.innerHTML = hlRun(b.dataset.raw, rules);
+    }
+  }
+}
+function hlClear(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (!b.dataset.hl) continue;
+    b.textContent = b.dataset.raw;
+    delete b.dataset.hl;
+    delete b.dataset.raw;
+  }
+}
+function hlRefresh() {
+  if (hlEnabled()) { hlApply(document); } else { hlClear(document); }
+}
+window.mdhl = {
+  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlApply(document); },
+  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlClear(document); }
+};
+function hlWatch() {
+  hlRefresh();
+  var p = document.getElementById('preview');
+  if (!p || p.dataset.hlwatch) return;
+  p.dataset.hlwatch = '1';
+  // プレビューは打ち込みのたびに描き直されるので、変化を見張って再適用する
+  new MutationObserver(function () { hlRefresh(); }).observe(p, { childList: true, subtree: true });
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', hlWatch);
+} else { hlWatch(); }
+
+</script>
 </body>
 </html>

@@ -79,7 +79,13 @@ hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
 ul, ol { margin: 10px 0; padding-left: 22px; }
 li { margin: 4px 0; }
 img { max-width: 100%; height: auto; }
-code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono", monospace;
+/* 日本語を含むコードのためのフォント順。
+   SFMono / Consolas / Osaka-Mono はいずれも日本語グリフを持たない。
+   画面ではブラウザが暗黙にフォールバックするが、**印刷では fall back せず豆腐になる**
+   （実測: 印刷プレビューでコードブロック内の日本語だけ化けた）。
+   → 日本語を持つ固定ピッチフォンドを明示して、画面と印刷の見えを揃える。 */
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono",
+       "MS Gothic", "Meiryo", monospace;
   background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--code-ink); }
 pre { background: var(--pre-bg); color: var(--pre-ink); padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
 pre code { background: none; color: inherit; padding: 0; font-size: 12.8px; }
@@ -95,7 +101,12 @@ strong { color: var(--strong); }
   border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
   border-radius: 999px; padding: 6px 12px; font-size: 15px; line-height: 1; cursor: pointer; }
 .md-theme:hover { border-color: var(--blue); }
-@media print { .md-theme { display: none; } }
+@media print {
+  .md-theme { display: none; }
+  /* 印刷/PDF では日本語の自動フォールバックが効かず、コード内の日本語だけ別字になることがある。
+     印刷時だけは本文と同じ日本語フォントに固定して回避する。 */
+  pre, code { font-family: "Yu Gothic UI", Meiryo, "Hiragino Kaku Gothic ProN", "MS PGothic", sans-serif; }
+}
 """
 
 # 最初の描画より前にクラスを当てる（白→黒のちらつきを防ぐ）＋ボタンの挙動
@@ -143,10 +154,140 @@ THEME_HEAD = """<script>
 
 THEME_BTN = '<button class="md-theme" aria-pressed="false" title="ダーク表示にする">🌙</button>'
 
-PAGE = ('<!DOCTYPE html>\n<html lang="%(lang)s">\n<head>\n<meta charset="utf-8">\n'
+# ===========================================================================
+# 構文強調表示（bat / sh / json / ini / python）
+#   HTML 出力にもビューアにも同じものを入れる（一元管理）。
+#   on / off は <html data-hl="off"> で決める。JS は自分で <span> を組み直すので、
+#   加工前の文字列を dataset.raw に取っておいて off のときに戻せる。
+# ===========================================================================
+HL_CSS = """
+pre code .c { color:#9fb0c3; font-style:italic; }
+pre code .k { color:#8fb4ff; font-weight:600; }
+pre code .v { color:#ffa99a; }
+pre code .s { color:#7fd8a6; }
+pre code .n { color:#e0b070; }
+@media print {
+  pre code .c { color:#4d5a6b; }
+  pre code .k { color:#133d9c; }
+  pre code .v { color:#9c1f1f; }
+  pre code .s { color:#0f5c34; }
+  pre code .n { color:#6b3a00; }
+}
+"""
+
+HL_JS = r"""
+var HL_RULES = {
+  bat: [
+    ['c', /^(?:rem\b|::)[^\n]*/i],
+    ['s', /^"[^"]*"/],
+    ['v', /^%[^%\s]*%|^![A-Za-z_][A-Za-z0-9_]*!|^~[~dp][A-Za-z0-9]?(?::[tadx]=)?[^%\s]*%?/],
+    ['k', /^@(?:echo|setlocal|endlocal|exit|call|goto|if|for|set|title|pushd|popd)\b/i],
+    ['k', /^\.bat\b|^\.cmd\b/i],
+    ['n', /^\/[A-Za-z]\b/]
+  ],
+  sh: [
+    ['c', /^#[^\n]*/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['v', /^\$\{[^}]*\}|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
+    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
+    ['k', /^\[\[?|]]\?/]
+  ],
+  json: [
+    ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
+    ['k', /^"[^"]*"(?=\s*:)/],
+    ['s', /^"[^"]*"/],
+    ['v', /^(?:true|false|null)\b/],
+    ['n', /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/]
+  ],
+  ini: [
+    ['c', /^[;#][^\n]*/],
+    ['k', /^\[[^\]\n]*\]/],
+    ['v', /^[A-Za-z0-9_.\-]+(?=\s*=)/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['n', /^-?\d+(?:\.\d+)?/]
+  ],
+  python: [
+    ['c', /^#[^\n]*/],
+    ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
+    ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
+    ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
+    ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
+    ['k', /^(?:True|False|None)\b/],
+    ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
+    ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
+  ]
+};
+function hlEsc(t) {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function hlRun(text, rules) {
+  var out = '', rest = text, hit, i, m;
+  while (rest.length) {
+    hit = null;
+    for (i = 0; i < rules.length; i++) {
+      m = rules[i][1].exec(rest);
+      if (m && m[0].length) { hit = [rules[i][0], m[0]]; break; }
+    }
+    if (!hit) { out += hlEsc(rest.charAt(0)); rest = rest.slice(1); continue; }
+    out += '<span class="' + hit[0] + '">' + hlEsc(hit[1]) + '</span>';
+    rest = rest.slice(hit[1].length);
+  }
+  return out;
+}
+function hlBlocks(root) {
+  return (root || document).querySelectorAll('pre code[class^="language-"]');
+}
+function hlEnabled() {
+  return document.documentElement.getAttribute('data-hl') !== 'off';
+}
+function hlApply(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (b.dataset.hl) continue;                    // 加工済みをもう一度触らない（無限ループ防止）
+    var lang = b.className.replace('language-', '').split(/\s+/)[0];
+    var rules = HL_RULES[lang];
+    if (rules) {
+      b.dataset.raw = b.textContent;               // off のときに戻す元
+      b.dataset.hl = lang;
+      b.innerHTML = hlRun(b.dataset.raw, rules);
+    }
+  }
+}
+function hlClear(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (!b.dataset.hl) continue;
+    b.textContent = b.dataset.raw;
+    delete b.dataset.hl;
+    delete b.dataset.raw;
+  }
+}
+function hlRefresh() {
+  if (hlEnabled()) { hlApply(document); } else { hlClear(document); }
+}
+window.mdhl = {
+  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlApply(document); },
+  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlClear(document); }
+};
+function hlWatch() {
+  hlRefresh();
+  var p = document.getElementById('preview');
+  if (!p || p.dataset.hlwatch) return;
+  p.dataset.hlwatch = '1';
+  // プレビューは打ち込みのたびに描き直されるので、変化を見張って再適用する
+  new MutationObserver(function () { hlRefresh(); }).observe(p, { childList: true, subtree: true });
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', hlWatch);
+} else { hlWatch(); }
+"""
+
+PAGE = ('<!DOCTYPE html>\n<html lang="%(lang)s"%(hl_attr)s>\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        '<title>%(title)s</title>\n%(theme_head)s\n<style>%(css)s</style>\n</head>\n<body>\n'
-        '%(theme_btn)s\n<main>\n%(body)s\n</main>\n</body>\n</html>\n')
+        '<title>%(title)s</title>\n%(theme_head)s\n<style>%(css)s%(hl_css)s</style>\n</head>\n<body>\n'
+        '%(theme_btn)s\n<main>\n%(body)s\n</main>\n%(hl_js)s</body>\n</html>\n')
 
 SEP_LINE = re.compile(r"^\|[\s:|-]+\|$")
 HEAD_RE = re.compile(r"^(#{1,6})\s+(.*)$")
@@ -185,6 +326,7 @@ def _cells(line):
 def convert(md):
     """Markdown 文字列 → 本文（<main> の中身）だけの HTML 文字列。"""
     out, para, ul, ol, table, pre = [], [], [], [], [], False
+    pre_lang, pre_lines = "", []
 
     def flush(keep_ul=False, keep_ol=False, keep_table=False):
         if para:
@@ -208,14 +350,24 @@ def convert(md):
         if raw.strip().startswith("```"):
             flush()
             if pre:
-                out.append("</code></pre>")
+                # 1 要素にまとめて出す: 行をばらばらに足すと `"\n".join(out)` の影響で
+                # <code> の直後と </code> の直前に改行が入り、**コードブロックの上下に
+                # 空の 1 行**（虚無の余白）が現れる。`<pre>` 内なので実際に表示されてしまう。
+                tag = '<pre><code class="language-%s">' % pre_lang if pre_lang else "<pre><code>"
+                out.append("%s%s</code></pre>" % (
+                    tag, html.escape("\n".join(pre_lines), quote=False)))
                 pre = False
+                pre_lines = []
             else:
-                out.append("<pre><code>")
+                # ```python などの言語名（info string）は、今は <code> の class に入れるだけ。
+                # 実際の構文強調表示は行わない（後から highlight.js 等を差し込める下地）。
+                lang = raw.strip()[3:].strip().split()[0] if raw.strip()[3:].strip() else ""
+                pre_lang = re.sub(r"[^A-Za-z0-9_+#-]", "", lang)
+                pre_lines = []
                 pre = True
             continue
         if pre:
-            out.append(html.escape(raw, quote=False))
+            pre_lines.append(raw)
             continue
         s = raw.strip()
         if not s:
@@ -246,8 +398,9 @@ def convert(md):
         else:
             para.append(s)
     flush()
-    if pre:
-        out.append("</code></pre>")
+    if pre:                                   # とじ ``` が無いまま文末になった場合も閉じる
+        tag = '<pre><code class="language-%s">' % pre_lang if pre_lang else "<pre><code>"
+        out.append("%s%s</code></pre>" % (tag, html.escape("\n".join(pre_lines), quote=False)))
     return "\n".join(out)
 
 
@@ -265,6 +418,8 @@ def main(argv=None):
                    help="☀ / 🌙 の切替ボタンを付けない")
     p.add_argument("--fragment", action="store_true",
                    help="<html> の外枠を付けず、本文だけ出力する")
+    p.add_argument("--no-highlight", action="store_true",
+                   help="コードの構文強調表示（CSS+JS 约 3 KB）を付けしない。HTML が小さくなる")
     a = p.parse_args(argv)
 
     text = sys.stdin.read() if a.src == "-" else open(a.src, encoding="utf-8").read()
@@ -286,8 +441,12 @@ def main(argv=None):
     if a.fragment:
         result = body
     else:
+        # 強調表示:既定 ON。--no-highlight で CSS+JS を丸ごと外すと HTML が軽くなる。
+        hl_css = "" if a.no_highlight else HL_CSS
+        hl_js = "" if a.no_highlight else "<script>\n%s\n</script>\n" % HL_JS
         result = PAGE % {"lang": a.lang, "title": html.escape(title), "css": css,
-                         "theme_head": theme_head, "theme_btn": theme_btn, "body": body}
+                         "theme_head": theme_head, "theme_btn": theme_btn, "body": body,
+                         "hl_attr": "", "hl_css": hl_css, "hl_js": hl_js}
 
     if a.dst in (None, "-"):
         if a.dst is None and a.src != "-" and not a.fragment:

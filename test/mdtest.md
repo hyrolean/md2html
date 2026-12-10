@@ -33,6 +33,14 @@ if a < b and c > d:
     print("</html>")
 ```
 
+```
+言語名なしのフェンス
+```
+
+```js bad"info
+const ok = 1;
+```
+
 ## 4〜6 レベル
 
 #### h4

@@ -21,10 +21,10 @@ from urllib.parse import quote, unquote, urlsplit
 import webview
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from md2html import CSS, convert  # noqa: E402
+from md2html import CSS, HL_CSS, HL_JS, convert  # noqa: E402
 
 APP_NAME = "md2html-viewer"
-APP_VERSION = "0.1.2"     # version_info.txt の FileVersion / ProductVersion と揃える
+APP_VERSION = "0.2.0"     # version_info.txt の FileVersion / ProductVersion と揃える
 # pywebview 6 の parse_file_type は "説明 (*.a;*.b)" 形式のみ可（"説明|*.a" 形式は不可）
 FILE_TYPES = ["Markdown (*.md;*.markdown;*.mdown;*.txt)",
               "すべてのファイル (*.*)"]
@@ -38,6 +38,7 @@ DEFAULTS = {
     "wrap": True,           # エディタを折り返す
     "reverse": False,       # 左右のペインを入れ替える（エディタを右に）
     "view_only": False,     # 単一ペイン（md ビュアーのみ）。True でエディタ非表示・読み取り専用
+    "highlight": True,      # コードの構文強調表示。OFF にするとプレビューと HTML 出力の両方から外れる
 }
 
 
@@ -51,6 +52,35 @@ def app_dir():
 def settings_path():
     base = os.environ.get("APPDATA") or app_dir()
     return os.path.join(base, APP_NAME, "settings.json")
+
+
+# ===========================================================================
+# 構文強調表示
+#   ・規則と CSS/JS の本体は md2html.py（HL_CSS / HL_JS）。ビューアと HTML 出力で
+#     二重管理にならないように、ここでは読むだけにしている。
+#   ・exe と同じフォルダに highlight.css / highlight.js を置くと、起動時にそれを読み
+#    に行って**上書き**します（再ビルド不要）。
+#   ・JS は #preview を MutationObserver で見ているので、打ち込み後の再描画でも効きます。
+#   ・on / off は <html data-hl> と window.mdhl.on()/off() で切り替える。
+# ===========================================================================
+
+
+def read_override(name):
+    """exe と同じフォルダの上書き用ファイルを読む。無ければ None。"""
+    path = os.path.join(app_dir(), name)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def highlight_assets():
+    css = read_override("highlight.css") or HL_CSS
+    js = read_override("highlight.js") or HL_JS
+    # 埋め込む先が <script> なので、中身に </script があると HTML が壊れる。定番の予防。
+    js = js.replace("</script", "<\\/script")
+    return css, js
 
 
 def dialog_dir(path):
@@ -299,10 +329,16 @@ class Api:
                 key, btn = "md2html-theme", THEME_BTN
             else:
                 key, btn = "md2html-theme-fixed-" + mode, ""
+            hl_css, hl_js = highlight_assets()
+            if not self.settings.get("highlight", True):      # 🎨 強調 OFF で書き出し
+                hl_css, hl_js = "", ""
+            else:
+                hl_js = "<script>\n%s\n</script>\n" % hl_js
             html_doc = PAGE % {"lang": "ja", "title": _title_of(text, path),
                                "css": CSS,
                                "theme_head": THEME_HEAD % {"mode": mode, "key": key},
                                "theme_btn": btn,
+                               "hl_attr": "", "hl_css": hl_css, "hl_js": hl_js,
                                "body": convert(text or "")}
             with open(path, "w", encoding="utf-8") as f:
                 f.write(html_doc)
@@ -395,8 +431,42 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
 footer { display: flex; gap: 14px; align-items: center; padding: 4px 12px; font-size: 11.5px;
   color: var(--ink2); background: var(--paper); border-top: 1px solid var(--line); }
 footer b { color: var(--ink); font-weight: 600; }
+/* ---- 印刷（Ctrl+P / 🖨 印刷）: プレビューだけ用纸に载せるようにする ---- */
+@page { margin: 16mm 15mm; }
+@media print {
+  html, body { height: auto !important; overflow: visible !important; display: block; background: #fff; }
+  header, footer, #editor, #splitter, #drop { display: none !important; }
+  main.app { display: block; }
+  #preview-wrap { flex: none !important; overflow: visible !important; min-width: 0; }
+  #preview-wrap main { max-width: none; margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none; }
+  /* 暗色モードのまま印刷すると、ブラウザは既定で背景を落とすため
+     「濃い地 × 淡い字」が「白地 × 淡い字」になって読めなくなる。
+     → 印刷時は強制的に明色側の色に置き換える。 */
+  html.dark {
+    color-scheme: light;
+    --ink: #1c2430; --ink2: #5a6779; --h3: #2a3546; --strong: #12233d;
+    --bg: #ffffff; --paper: #ffffff; --line: #d5dbe4;
+    --blue: #1a4fd0; --red: #b02525;
+    --code-bg: #eef2f8; --code-ink: #1f3b73;
+    --pre-bg: #f4f6fa; --pre-ink: #12233d;
+    --th-bg: #f2f5fa; --stripe: #fafbfd;
+    --bq-bg: #fdf4f4; --bq-ink: #6a3030;
+  }
+  pre { background: #f4f6fa !important; color: #12233d !important; white-space: pre-wrap; word-wrap: break-word; }
+  /* 印刷/PDF では日本語フォントの自動フォールバックが効かず、
+     コード用（Latin monospace）のまま描かれて日本語だけ別字に化ける。
+     → 印刷時だけは本文と同じ日本語フォントに固定する（等幅感は落ちるが読める）。 */
+  pre, code {
+    font-family: "Yu Gothic UI", Meiryo, "Hiragino Kaku Gothic ProN", "MS PGothic", sans-serif !important;
+    font-size: 12.5px;
+  }
+  pre, code, table, blockquote, img { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+}
 #drop { position: fixed; inset: 0; display: none; place-items: center; z-index: 20;
   background: rgba(47,109,246,.14); border: 3px dashed var(--blue); font-size: 20px; color: var(--blue); }
+/* 構文強調表示の色（内置、または exe と同じフォルダの highlight.css で上書き） */
+@@HLCSS@@
 </style>
 </head>
 <body>
@@ -406,11 +476,13 @@ footer b { color: var(--ink); font-weight: 600; }
   <button id="b-save" title="保存 (Ctrl+S)">保存</button>
   <button id="b-saveas" title="名前を付けて保存 (Ctrl+Shift+S)">別名保存</button>
   <button id="b-html" title="現在のプレビューを .html で書き出す">HTML 出力</button>
+  <button id="b-print" title="プレビューを印刷（Ctrl+P）。プリンタ設定ダイアログを表示します">🖨 印刷</button>
   <span class="sep"></span>
   <button id="b-theme" title="ライト／ダーク切替">🌙</button>
   <button id="b-sync" title="左右のスクロールを同期">⇅ 同期</button>
   <button id="b-wrap" title="エディタの折り返し">↩ 折返し</button>
   <button id="b-wide" title="プレビューを全幅にする">⇔ 全幅</button>
+  <button id="b-hl" title="コードの構文強調表示を ON/OFF（プレビューと HTML 出力の両方に効きます）">🎨 強調</button>
   <button id="b-swap" title="左右のペインを入れ替える">⇄ 入替</button>
   <button id="b-view" title="ビューのみ／2 ペインを切替（F2）">👁 ビュー</button>
   <span class="sep"></span>
@@ -549,6 +621,7 @@ function init() {
     applyView();
     applyTheme();
     render();
+    applyHl();          // render 後（ブロックが存在してから）に ON/OFF を反映する
   });
 }
 function applyRev() {
@@ -600,8 +673,19 @@ document.addEventListener('keydown', function (e) {
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
   else if (k === 'o') { e.preventDefault(); apiCall('open_dialog').then(show); }
   else if (k === 'n') { e.preventDefault(); if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function (r) { S.path = null; $('md').value=''; S.dirty=false; titleFile(); render(); }); } }
-  else if (k === 'p') { e.preventDefault(); $('preview-wrap').scrollTop += e.shiftKey ? -60 : 60; }
+  else if (k === 'p') { e.preventDefault(); printDoc(); }
+  else if (k === 'arrowdown' || k === 'arrowup') {
+    if (e.target === $('md')) return;          // エディタ内ならカーソル移動に譲る
+    e.preventDefault();
+    $('preview-wrap').scrollTop += (k === 'arrowdown' ? 60 : -60);
+  }
 });
+/* 印刷: WebView2 のプリンタ設定ダイアログ（プレビュー付き）が出る。
+   「印刷」で継続、「キャンセル」で何も出力されない。用紙はプレビューのみ。 */
+function printDoc() {
+  try { window.print(); msg('印刷ダイアログを表示しました'); }
+  catch (e) { msg('印刷できません: ' + e); }
+}
 function save() { apiCall('save', $('md').value).then(function (r) { if (r && !r.error) { S.dirty = false; if (r.path) S.path = r.path; titleFile(); msg('保存しました'); } else if (r && r.error) msg(r.error); }); }
 function saveAs() { apiCall('save_as', $('md').value).then(function (r) { if (r && !r.error) { S.dirty = false; if (r.path) S.path = r.path; titleFile(); msg('保存しました'); } else if (r && r.error) msg(r.error); }); }
 
@@ -609,6 +693,7 @@ $('b-new').onclick = function () { if (!S.dirty || confirm('変更を破棄し�
 $('b-open').onclick = function () { var go = function(){ apiCall('open_dialog').then(show); }; if (S.dirty && !confirm('変更を破棄して開きますか？')) return; go(); };
 $('b-save').onclick = save;
 $('b-saveas').onclick = saveAs;
+$('b-print').onclick = printDoc;
 $('b-html').onclick = function () {
   /* 書き出しの初期色は「表示モード」の設定そのもの。
      auto なら受け取り手の OS / ブラウザ設定に追随するのが親切なので既定は auto。 */
@@ -630,6 +715,19 @@ $('b-wrap').onclick = function () { S.settings.wrap = !S.settings.wrap; apiCall(
 $('b-wide').onclick = function () { S.settings.wide = !S.settings.wide; apiCall('set_setting','wide',S.settings.wide); $('preview-wrap').classList.toggle('wide', S.settings.wide); this.style.borderColor = S.settings.wide ? 'var(--blue)' : ''; };
 $('b-swap').onclick = function () { S.settings.reverse = !S.settings.reverse; apiCall('set_setting','reverse',S.settings.reverse); applyRev(); msg(S.settings.reverse ? 'エディタを右に移動しました' : 'エディタを左に戻しました'); };
 $('b-view').onclick = toggleView;
+/* 構文強調表示の ON/OFF。プレビュー（いまの画面）と HTML 出力（書き出し）の両方に効く。 */
+function applyHl() {
+  var on = S.settings.highlight !== false;
+  if (window.mdhl) { on ? window.mdhl.on() : window.mdhl.off(); }
+  $('b-hl').style.borderColor = on ? 'var(--blue)' : '';
+  $('b-hl').textContent = on ? '🎨 強調✓' : '🎨 強調';
+}
+$('b-hl').onclick = function () {
+  S.settings.highlight = S.settings.highlight === false;
+  apiCall('set_setting', 'highlight', S.settings.highlight);
+  applyHl();
+  msg(S.settings.highlight ? '構文強調表示 ON' : '構文強調表示 OFF（HTML 出力が軽くなります）');
+};
 $('b-minus').onclick = function (e) { e.shiftKey ? setEFont(S.settings.editor_font - 1) : setSize(S.settings.font - 1); };
 $('b-plus').onclick  = function (e) { e.shiftKey ? setEFont(S.settings.editor_font + 1) : setSize(S.settings.font + 1); };
 function setSize(px) { px = Math.max(10, Math.min(30, px)); S.settings.font = px; $('preview-wrap').style.fontSize = px + 'px'; queueSave('font', px); msg('表示サイズ: ' + px + 'px'); }
@@ -717,15 +815,21 @@ window.addEventListener('drop', function (e) {
   rd.readAsText(f);
 });
 </script>
+<script>
+@@HLJS@@
+</script>
 </body>
 </html>
 """
 
 
 def build_html(start_split=50, editor_font=14):
+    hl_css, hl_js = highlight_assets()          # 内蔵デフォルト、または exe 隣 highlight.* で上書き
     return (HTML.replace("@@CSS@@", CSS)
                 .replace("@@SPLIT@@", "%d%%" % start_split)
-                .replace("@@EFONT@@", str(editor_font)))
+                .replace("@@EFONT@@", str(editor_font))
+                .replace("@@HLCSS@@", hl_css)
+                .replace("@@HLJS@@", hl_js))
 
 
 def main():

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>構文強調表示サンプル (bat / sh / json / ini / python)</title>
+
+<style>
+:root {
+  color-scheme: light;
+  --ink: #1c2430; --ink2: #5a6779; --h3: #2a3546; --strong: #12233d;
+  --bg: #f6f8fb; --paper: #ffffff; --line: #e3e8f0;
+  --blue: #2f6df6; --red: #d43c3c;
+  --code-bg: #eef2f8; --code-ink: #1f3b73;
+  --pre-bg: #101a2b; --pre-ink: #e8eefb;
+  --th-bg: #f2f5fa; --stripe: #fafbfd;
+  --bq-bg: #fdf4f4; --bq-ink: #6a3030;
+  --btn-bg: #f2f5fa; --btn-line: #dfe6f0; --btn-ink: #2a3546;
+  --shadow: 0 1px 3px rgba(20,30,50,.05);
+}
+html.dark {
+  color-scheme: dark;
+  --ink: #dfe6f1; --ink2: #98a6ba; --h3: #c9d4e3; --strong: #f2f6fb;
+  --bg: #0f141b; --paper: #161d27; --line: #2a3441;
+  --blue: #7aa2ff; --red: #ff7b6f;
+  --code-bg: #202b3b; --code-ink: #bcd2ff;
+  --pre-bg: #0b1119; --pre-ink: #d9e4f5;
+  --th-bg: #1d2635; --stripe: #19212c;
+  --bq-bg: #2a1c1c; --bq-ink: #eab9b1;
+  --btn-bg: #1d2635; --btn-line: #3a4759; --btn-ink: #cfd9e6;
+  --shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 20px 80px; color: var(--ink); background: var(--bg);
+  font: 15px/1.75 "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  transition: background-color .18s, color .18s; }
+main { max-width: 880px; margin: 0 auto; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 14px; padding: 34px 38px 44px; box-shadow: var(--shadow); }
+h1 { font-size: 27px; margin: 0 0 6px; letter-spacing: .01em; }
+h2 { font-size: 20px; margin: 34px 0 12px; padding-bottom: 7px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16.5px; margin: 24px 0 8px; color: var(--h3); }
+h4, h5, h6 { font-size: 15px; margin: 18px 0 6px; color: var(--h3); }
+p { margin: 10px 0; }
+a { color: var(--blue); }
+hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+ul, ol { margin: 10px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+img { max-width: 100%; height: auto; }
+/* 日本語を含むコードのためのフォント順。
+   SFMono / Consolas / Osaka-Mono はいずれも日本語グリフを持たない。
+   画面ではブラウザが暗黙にフォールバックするが、**印刷では fall back せず豆腐になる**
+   （実測: 印刷プレビューでコードブロック内の日本語だけ化けた）。
+   → 日本語を持つ固定ピッチフォンドを明示して、画面と印刷の見えを揃える。 */
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono",
+       "MS Gothic", "Meiryo", monospace;
+  background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--code-ink); }
+pre { background: var(--pre-bg); color: var(--pre-ink); padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
+pre code { background: none; color: inherit; padding: 0; font-size: 12.8px; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--th-bg); font-weight: 700; }
+tr:nth-child(even) td { background: var(--stripe); }
+blockquote { margin: 14px 0; padding: 10px 16px; border-left: 4px solid var(--red);
+  background: var(--bq-bg); border-radius: 0 8px 8px 0; color: var(--bq-ink); }
+blockquote p { margin: 0; }
+strong { color: var(--strong); }
+.md-theme { position: fixed; top: 14px; right: 14px; z-index: 9;
+  border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
+  border-radius: 999px; padding: 6px 12px; font-size: 15px; line-height: 1; cursor: pointer; }
+.md-theme:hover { border-color: var(--blue); }
+@media print {
+  .md-theme { display: none; }
+  /* 印刷/PDF では日本語の自動フォールバックが効かず、コード内の日本語だけ別字になることがある。
+     印刷時だけは本文と同じ日本語フォントに固定して回避する。 */
+  pre, code { font-family: "Yu Gothic UI", Meiryo, "Hiragino Kaku Gothic ProN", "MS PGothic", sans-serif; }
+}
+
+pre code .c { color:#9fb0c3; font-style:italic; }
+pre code .k { color:#8fb4ff; font-weight:600; }
+pre code .v { color:#ffa99a; }
+pre code .s { color:#7fd8a6; }
+pre code .n { color:#e0b070; }
+@media print {
+  pre code .c { color:#4d5a6b; }
+  pre code .k { color:#133d9c; }
+  pre code .v { color:#9c1f1f; }
+  pre code .s { color:#0f5c34; }
+  pre code .n { color:#6b3a00; }
+}
+
+pre code .c { color:#9fb0c3; font-style:italic; }
+pre code .k { color:#8fb4ff; font-weight:600; }
+pre code .v { color:#ffa99a; }
+pre code .s { color:#7fd8a6; }
+pre code .n { color:#e0b070; }
+@media print {
+  pre code .c { color:#4d5a6b; }
+  pre code .k { color:#133d9c; }
+  pre code .v { color:#9c1f1f; }
+  pre code .s { color:#0f5c34; }
+  pre code .n { color:#6b3a00; }
+}
+</style>
+</head>
+<body>
+
+<main>
+<h1>構文強調表示のサンプル（bat / sh）</h1>
+<p><code>language-bat</code> / <code>language-sh</code> の class だけを吐くようになっていたので、</p>
+<p>軽量なハイライトを後から差し込めるか試すための実演です。</p>
+<p>同じ内容を HTML 側 (<code>highlight-demo.html</code>) で色付き表示しています。</p>
+<h2>バッチファイル</h2>
+<pre><code class="language-bat">@echo off
+rem ASCII only on purpose: cmd.exe parses .cmd with the system code page.
+setlocal
+set "DST=N:\GitHub\md2html"
+
+if /i "%~1"=="-n" (
+  echo dry run only
+  goto :eof
+)
+
+for %%F in (*.md) do (
+  call :convert "%%F"
+)
+
+echo copied %ERRORLEVEL% files -&gt; %DST%
+endlocal
+exit /b 0
+
+:convert
+  echo   %~1
+  exit /b 0</code></pre>
+<h2>シェルスクリプト</h2>
+<pre><code class="language-sh">#!/usr/bin/env bash
+# markdown をまとめて HTML に変換する
+set -euo pipefail
+
+SRC="${1:-./docs}"
+OUT="$SRC/html"
+count=0
+
+convert() {
+  local f="$1"
+  md2html "$f" &gt; "${f%.md}.html"
+}
+
+for f in "$SRC"/*.md; do
+  [[ -f "$f" ]] || continue
+  convert "$f"
+  count=$((count + 1))
+done
+
+if [ "$count" -eq 0 ]; then
+  echo "no markdown found in $SRC" &gt;&amp;2
+  exit 1
+fi
+
+echo "done: $count files -&gt; $OUT"</code></pre>
+<h2>JSON</h2>
+<pre><code class="language-json">{
+  "theme": "auto",
+  "font": 16,
+  "sync_scroll": true,
+  "path": null,
+  "size": 1.25e3
+}</code></pre>
+<h2>INI</h2>
+<pre><code class="language-ini">; md2html-viewer の設定例
+[general]
+theme = dark
+font  = 16
+
+[paths]
+last = "D:\\notes\\hogehoge.md"</code></pre>
+<h2>Python</h2>
+<pre><code class="language-python">#!/usr/bin/env python3
+# Markdown を HTML に変換する（デコレータと f-string の確認用）
+import os
+import sys
+
+DEFAULT_FONT = 16
+
+
+def timed(func):
+    """デコレータ: 実行時間を表示するだけ"""
+    def wrapper(*args, **kw):
+        print(f"call {func.__name__}({len(args)} args)")
+        return func(*args, **kw)
+    return wrapper
+
+
+@timed
+def collect(root, ext=".md"):
+    out = []
+    for name in sorted(os.listdir(root)):
+        if name.endswith(ext) and not name.startswith("_"):
+            out.append(os.path.join(root, name))
+    return out
+
+
+if __name__ == "__main__":
+    files = collect(sys.argv[1] if len(sys.argv) &gt; 1 else ".")
+    print(None, True, 1.25e3, len(files))</code></pre>
+</main>
+<script>
+
+var HL_RULES = {
+  bat: [
+    ['c', /^(?:rem\b|::)[^\n]*/i],
+    ['s', /^"[^"]*"/],
+    ['v', /^%[^%\s]*%|^![A-Za-z_][A-Za-z0-9_]*!|^~[~dp][A-Za-z0-9]?(?::[tadx]=)?[^%\s]*%?/],
+    ['k', /^@(?:echo|setlocal|endlocal|exit|call|goto|if|for|set|title|pushd|popd)\b/i],
+    ['k', /^\.bat\b|^\.cmd\b/i],
+    ['n', /^\/[A-Za-z]\b/]
+  ],
+  sh: [
+    ['c', /^#[^\n]*/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['v', /^\$\{[^}]*\}|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
+    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
+    ['k', /^\[\[?|]]\?/]
+  ],
+  json: [
+    ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
+    ['k', /^"[^"]*"(?=\s*:)/],
+    ['s', /^"[^"]*"/],
+    ['v', /^(?:true|false|null)\b/],
+    ['n', /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/]
+  ],
+  ini: [
+    ['c', /^[;#][^\n]*/],
+    ['k', /^\[[^\]\n]*\]/],
+    ['v', /^[A-Za-z0-9_.\-]+(?=\s*=)/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['n', /^-?\d+(?:\.\d+)?/]
+  ],
+  python: [
+    ['c', /^#[^\n]*/],
+    ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
+    ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
+    ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
+    ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
+    ['k', /^(?:True|False|None)\b/],
+    ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
+    ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
+  ]
+};
+function hlEsc(t) {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function hlRun(text, rules) {
+  var out = '', rest = text, hit, i, m;
+  while (rest.length) {
+    hit = null;
+    for (i = 0; i < rules.length; i++) {
+      m = rules[i][1].exec(rest);
+      if (m && m[0].length) { hit = [rules[i][0], m[0]]; break; }
+    }
+    if (!hit) { out += hlEsc(rest.charAt(0)); rest = rest.slice(1); continue; }
+    out += '<span class="' + hit[0] + '">' + hlEsc(hit[1]) + '</span>';
+    rest = rest.slice(hit[1].length);
+  }
+  return out;
+}
+function hlBlocks(root) {
+  return (root || document).querySelectorAll('pre code[class^="language-"]');
+}
+function hlEnabled() {
+  return document.documentElement.getAttribute('data-hl') !== 'off';
+}
+function hlApply(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (b.dataset.hl) continue;                    // 加工済みをもう一度触らない（無限ループ防止）
+    var lang = b.className.replace('language-', '').split(/\s+/)[0];
+    var rules = HL_RULES[lang];
+    if (rules) {
+      b.dataset.raw = b.textContent;               // off のときに戻す元
+      b.dataset.hl = lang;
+      b.innerHTML = hlRun(b.dataset.raw, rules);
+    }
+  }
+}
+function hlClear(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (!b.dataset.hl) continue;
+    b.textContent = b.dataset.raw;
+    delete b.dataset.hl;
+    delete b.dataset.raw;
+  }
+}
+function hlRefresh() {
+  if (hlEnabled()) { hlApply(document); } else { hlClear(document); }
+}
+window.mdhl = {
+  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlApply(document); },
+  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlClear(document); }
+};
+function hlWatch() {
+  hlRefresh();
+  var p = document.getElementById('preview');
+  if (!p || p.dataset.hlwatch) return;
+  p.dataset.hlwatch = '1';
+  // プレビューは打ち込みのたびに描き直されるので、変化を見張って再適用する
+  new MutationObserver(function () { hlRefresh(); }).observe(p, { childList: true, subtree: true });
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', hlWatch);
+} else { hlWatch(); }
+
+</script>
+</body>
+</html>

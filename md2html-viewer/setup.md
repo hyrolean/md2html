@@ -71,9 +71,14 @@ $sc.Save()
 同じフォルダの **`setup.cmd` をダブルクリック**するだけです。
 
 ```
-setup.cmd                ← .md を md2html-viewer.exe に関連付ける
-setup.cmd uninstall      ← 解除
+setup.cmd                     ← .md を md2html-viewer.exe に関連付ける
+setup.cmd uninstall           ← 解除（設定フォルダは残します）
+setup.cmd uninstall clean     ← 解除 ＋ %APPDATA%\md2html-viewer も削除
+setup.cmd clean               ← 設定フォルダだけを削除
 ```
+
+`clean` を付けると設定フォルダ（`settings.json` など）を**削除前に中身を表示して**確認を求めます。
+**取り戻せません。** 文書ファイルはここには無いので、消えるのは設定だけです。
 
 - `HKCU` のみに書き込みます。**管理者権限は不要**
 - 書き込む内容（実際に確認したドライラン出力）:
@@ -120,7 +125,7 @@ Windows Registry Editor Version 5.00
 %APPDATA%\md2html-viewer\settings.json
 ```
 
-- 設定を初期化したいときは、この `settings.json` を消す
+- 設定を初期化したいときは、この `settings.json` を消す（または `setup.cmd clean`）
 - **文書そのものはここに保存されません。** 保存は Ctrl+S した先だけ
 
 ---

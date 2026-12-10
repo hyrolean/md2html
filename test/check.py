@@ -37,7 +37,8 @@ MUST = [
     "<code>run.py</code>",
     "&lt;script&gt;alert(1)&lt;/script&gt;",
     "<blockquote><p>引用文。",
-    "<pre><code>",
+    '<pre><code class="language-python">',   # info string は class にする（強調表示はしない）
+    "<pre><code>",                            # 言語名なしは今までどおり
     'x = "**bold** ではない"',          # コードブロックの中はそのまま
     'link = "[これも](リンクではない)"',
     "a &lt; b and c &gt; d",
@@ -52,6 +53,8 @@ MUST_NOT = [
     "</p><pre>",
     "<ul><ul>",                          # リストが勝手に入れ子にならない
     "<p>| ",                             # 表が行として残っていない
+    'bad"info',                          # info string はサニタイズして属性を壊さない
+    'class="language- bad',              # 言語名に空白が混ざらない
 ]
 
 bad = []

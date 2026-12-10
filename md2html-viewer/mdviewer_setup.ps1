@@ -9,11 +9,13 @@
   使い方
     setup.cmd                    関連付けを行う
     setup.cmd uninstall          関連付けを解除する
+    setup.cmd uninstall clean    解除に加え %APPDATA%\md2html-viewer も削除する
     setup.cmd -DryRun            レジストリに何も書かずに行内容だけ表示
 #>
 [CmdletBinding()]
 param(
     [switch]$Uninstall,
+    [switch]$Clean,
     [switch]$DryRun,
     [switch]$Force
 )
@@ -76,6 +78,28 @@ function Update-IconCache {
     try { Start-Process -FilePath "$env:SystemRoot\System32\ie4uinit.exe" -ArgumentList '-show' -WindowStyle Hidden -EA SilentlyContinue } catch { }
 }
 
+# %APPDATA%\md2html-viewer （settings.json など）。ここ以外を消さないための関数。
+function Remove-AppData {
+    if (-not $env:APPDATA) { Write-Line 'APPDATA が未取得なのでスキップしました'; return }
+    $dir = Join-Path $env:APPDATA 'md2html-viewer'
+    # 何かの拍子に APPDATA がずれても、この名前以外を消さないよう最終チェック
+    if ((Split-Path -Leaf $dir) -ne 'md2html-viewer') {
+        Write-Line "想定外のパスなので削除しません: $dir"
+        return
+    }
+    if (-not (Test-Path $dir)) { Write-Line "設定フォルダは見当たりません（すでに消えています）"; return }
+    Write-Line "削除対象 : $dir"
+    Get-ChildItem -Path $dir -Force -EA SilentlyContinue | ForEach-Object { Write-Line "  - $($_.Name)" }
+    if ($DryRun) { Write-Line '*** ドライランなので削除していません ***'; return }
+    if (-not $Force) {
+        $ans = Read-Host '  設定フォルダを削除しますか？（取り戻せません）[y/N]'
+        if ($ans -notmatch '^[yY]') { Write-Line '設定フォルダは残しました。'; return }
+    }
+    Remove-Item -Path $dir -Recurse -Force
+    if (Test-Path $dir) { Write-Line "削除できませんでした: $dir" -foregroundcolor Yellow }
+    else { Write-Line '設定フォルダを削除しました' }
+}
+
 Write-Host ''
 Write-Host '  md2html-viewer セットアップ'
 Write-Host '  ------------------------------------------------------------'
@@ -105,7 +129,22 @@ if ($Uninstall) {
     Update-IconCache
     Write-Host ''
     Write-Line '完了。.md を別のアプリで開き直すと既定が再設定されます。'
-    Write-Line 'アプリ本体や %APPDATA%\md2html-viewer は残っています。'
+    if ($Clean) {
+        Write-Host ''
+        Write-Line '設定フォルダも削除します（clean）:'
+        Remove-AppData
+    } else {
+        Write-Line 'アプリ本体や %APPDATA%\md2html-viewer は残っています。'
+        Write-Line '設定まで消すなら:  setup.cmd uninstall clean'
+    }
+    Write-Host ''
+    exit 0
+}
+
+# 解除なしの clean だけでも動かす（setup.cmd clean）
+if ($Clean) {
+    Write-Line '設定フォルダを削除します（clean）:'
+    Remove-AppData
     Write-Host ''
     exit 0
 }
