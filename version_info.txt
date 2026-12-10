@@ -4,9 +4,9 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
     # 4 つ目の数字 x = md2html-viewer\README.md「更新履歴」の箇条書きの**通算数**。
-    #   0.1.1 = 3 → 0.1.2 = 4（ビューのみモードを 1 項目追加）→ 0.2.0 = 9。このように増えていく。
-    filevers=(0, 2, 0, 9),
-    prodvers=(0, 2, 0, 9),
+    #   0.1.1 = 3 → 0.1.2 = 4（ビューのみモードを 1 項目追加）→ 0.2.0 = 9 → 0.2.1 = 12。このように増えていく。
+    filevers=(0, 2, 1, 12),
+    prodvers=(0, 2, 1, 12),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -19,12 +19,12 @@ VSVersionInfo(
       StringTable('041104B0', [   # 0411=日本語 / 04B0=UTF-16
         StringStruct('CompanyName',      'hyrolean'),
         StringStruct('FileDescription',  'Markdown ビューア（md2html-viewer）'),
-        StringStruct('FileVersion',      '0.2.0'),
+        StringStruct('FileVersion',      '0.2.1'),
         StringStruct('InternalName',     'md2html-viewer'),
         StringStruct('LegalCopyright',   'Copyright (C) 2026 hyrolean'),
         StringStruct('OriginalFilename', 'md2html-viewer.exe'),
         StringStruct('ProductName',      'md2html-viewer'),
-        StringStruct('ProductVersion',   '0.2.0'),
+        StringStruct('ProductVersion',   '0.2.1'),
       ])
     ]),
     VarFileInfo([VarStruct('Translation', [1041, 1200])])

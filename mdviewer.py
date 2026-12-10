@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from md2html import CSS, HL_CSS, HL_JS, convert  # noqa: E402
 
 APP_NAME = "md2html-viewer"
-APP_VERSION = "0.2.0"     # version_info.txt の FileVersion / ProductVersion と揃える
+APP_VERSION = "0.2.1"     # version_info.txt の FileVersion / ProductVersion と揃える
 # pywebview 6 の parse_file_type は "説明 (*.a;*.b)" 形式のみ可（"説明|*.a" 形式は不可）
 FILE_TYPES = ["Markdown (*.md;*.markdown;*.mdown;*.txt)",
               "すべてのファイル (*.*)"]
@@ -465,6 +465,16 @@ footer b { color: var(--ink); font-weight: 600; }
 }
 #drop { position: fixed; inset: 0; display: none; place-items: center; z-index: 20;
   background: rgba(47,109,246,.14); border: 3px dashed var(--blue); font-size: 20px; color: var(--blue); }
+/* 右クリックのショートメニュー（WebView2 標準メニューは使わない） */
+#ctx, #ctxf { position: fixed; z-index: 40; min-width: 190px; display: none; padding: 4px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 22px rgba(0,0,0,.28); font-size: 13px; }
+#ctx div, #ctxf div { padding: 6px 10px; border-radius: 5px; cursor: default; white-space: nowrap; }
+#ctx div:hover, #ctxf div:hover { background: var(--code-bg); }
+#ctx div.off, #ctxf div.off { color: var(--ink2); cursor: default; background: none; }
+#ctx hr, #ctxf hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
+#ctx kbd, #ctxf kbd { float: right; margin-left: 18px; color: var(--ink2); font: 11px Consolas, monospace; }
+#ctxf { min-width: 240px; }
 /* 構文強調表示の色（内置、または exe と同じフォルダの highlight.css で上書き） */
 @@HLCSS@@
 </style>
@@ -472,7 +482,7 @@ footer b { color: var(--ink); font-weight: 600; }
 <body>
 <header>
   <button id="b-new" title="新規 (Ctrl+N)">新規</button>
-  <button id="b-open" title="開く (Ctrl+O)">開く</button>
+  <button id="b-open" title="開く (Ctrl+O)／右クリックで開きなおす">開く</button>
   <button id="b-save" title="保存 (Ctrl+S)">保存</button>
   <button id="b-saveas" title="名前を付けて保存 (Ctrl+Shift+S)">別名保存</button>
   <button id="b-html" title="現在のプレビューを .html で書き出す">HTML 出力</button>
@@ -505,6 +515,20 @@ footer b { color: var(--ink); font-weight: 600; }
   <span id="f-msg"></span>
 </footer>
 <div id="drop">ここに .md ファイルをドロップ</div>
+<div id="ctx">
+  <div data-act="undo">もとに戻す<kbd>Ctrl+Z</kbd></div>
+  <div data-act="redo">やり直し<kbd>Ctrl+Shift+Z</kbd></div>
+  <hr>
+  <div data-act="cut">切り取り<kbd>Ctrl+X</kbd></div>
+  <div data-act="copy">コピー<kbd>Ctrl+C</kbd></div>
+  <div data-act="paste">貼り付け<kbd>Ctrl+V</kbd></div>
+  <div data-act="del">削除<kbd>Del</kbd></div>
+  <hr>
+  <div data-act="all">すべて選択<kbd>Ctrl+A</kbd></div>
+</div>
+<div id="ctxf">
+  <div data-fact="reload">開きなおす</div>
+</div>
 
 <script>
 var api = null, S = {path:null, dirty:false}, timer = null, busy = false, queued = null;
@@ -579,7 +603,7 @@ function show(res) {
   if (!res) return;
   if (res.error) { msg('開けません: ' + res.error); return; }
   if (res.path !== undefined) S.path = res.path;
-  if (res.text !== undefined) { $('md').value = res.text; }
+  if (res.text !== undefined) { $('md').value = res.text; uReset(); }
   S.dirty = false; titleFile(); render();
 }
 
@@ -606,7 +630,7 @@ function init() {
   api.get_settings().then(function (r) {
     S.settings = r.settings;
     if (r.path !== undefined) S.path = r.path;
-    if (r.text) $('md').value = r.text;
+    if (r.text) { $('md').value = r.text; uReset(); }
     S.dirty = false; titleFile();
     document.documentElement.style.setProperty('--split', S.settings.split + '%');
     $('editor').style.flexBasis = S.settings.split + '%';
@@ -655,14 +679,20 @@ $('md').addEventListener('input', schedule);
   $('md').addEventListener(ev, caret);            // キャレット位置をステータスバーへ
 });
 $('md').addEventListener('keydown', function (e) {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {          // undo / redo は自前スタックに束ねる
+    // やり直しは Ctrl+Shift+Z に統一（Ctrl+Y は他のアプリの習慣とぶつかりやすいので触らない）
+    if (e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? uRedo() : uUndo(); return; }
+  }
   if (e.key === 'Tab') {           // Tab はスペース 4 つ（Shift+Tab で戻す）
     e.preventDefault();
     var el = e.target, s = el.selectionStart, en = el.selectionEnd;
-    if (!e.shiftKey) { el.setRangeText('    ', s, en, 'end'); }
-    else {
-      var ls = el.value.lastIndexOf('\\n', s - 1) + 1;
-      if (el.value.substr(ls, 4) === '    ') { el.setRangeText('', ls, ls + 4, 'end'); }
-    }
+    uProgram(function () {
+      if (!e.shiftKey) { el.setRangeText('    ', s, en, 'end'); }
+      else {
+        var ls = el.value.lastIndexOf('\\n', s - 1) + 1;
+        if (el.value.substr(ls, 4) === '    ') { el.setRangeText('', ls, ls + 4, 'end'); }
+      }
+    });
     schedule();
   }
 });
@@ -672,7 +702,7 @@ document.addEventListener('keydown', function (e) {
   var k = e.key.toLowerCase();
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
   else if (k === 'o') { e.preventDefault(); apiCall('open_dialog').then(show); }
-  else if (k === 'n') { e.preventDefault(); if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function (r) { S.path = null; $('md').value=''; S.dirty=false; titleFile(); render(); }); } }
+  else if (k === 'n') { e.preventDefault(); if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function (r) { S.path = null; $('md').value=''; uReset(); S.dirty=false; titleFile(); render(); }); } }
   else if (k === 'p') { e.preventDefault(); printDoc(); }
   else if (k === 'arrowdown' || k === 'arrowup') {
     if (e.target === $('md')) return;          // エディタ内ならカーソル移動に譲る
@@ -680,6 +710,164 @@ document.addEventListener('keydown', function (e) {
     $('preview-wrap').scrollTop += (k === 'arrowdown' ? 60 : -60);
   }
 });
+/* ---- 右クリックのショートメニュー（テキスト操作） ----
+   WebView2 標準のメニューだと「印刷」「辞書」「Back」などが混ざるため、
+   エディタ／プレビューでは自前の短いメニューを出す。 */
+var ctxOn = null;                       // 対象（'md' = エディタ、'pv' = プレビュー）
+function ctxSel() { var el = $('md'); return el.selectionEnd - el.selectionStart; }
+/* エディタの undo / redo は自前スタックで管理する。
+   ネイティブのヒストリは中を読めない（queryCommandEnabled は常に true）ので、
+   「効くのか分からない」状態になってしまう。そこで編集直前の状態をこちらで保存し、
+   Ctrl+Z / Ctrl+Shift+Z もこのスタックに束ねて、履歴の深さを常に正確に知っているようにする。 */
+var U = { hist: [], redo: [], prev: null, kind: '', t0: 0 };
+function uSnap() { var m = $('md'); return { v: m.value, s: m.selectionStart, e: m.selectionEnd }; }
+function uReset() { U.hist = []; U.redo = []; U.prev = uSnap(); U.kind = ''; U.t0 = 0; }
+/* キャレットを動かしただけ（まだ打っていない）の位置を「編集直前」に書き写す。
+   これが無いと、ファイルを開いてから最初に編集したとき、
+   「開いた直後の位置（＝終端）」へ戻されて気持ち悪い。→ 入力を始めた直前に戻す。 */
+function uSel() {
+  var m = $('md');
+  if (!U.prev || U.prev.v !== m.value) return;         // 本文が変わっていれば触らない
+  if (document.activeElement && document.activeElement !== m) return;
+  U.prev.s = m.selectionStart; U.prev.e = m.selectionEnd;
+}
+document.addEventListener('selectionchange', uSel);
+['keyup', 'click', 'mouseup', 'select', 'focus'].forEach(function (ev) {
+  $('md').addEventListener(ev, uSel);                  // selectionchange が出ない場合の保険
+});
+function uMergeable(t) {                    // まとめる対象（連打を 1 回に戻す）
+  return t === 'insertText' || t === 'deleteContentBackward' || t === 'deleteContentForward';
+}
+$('md').addEventListener('input', function (e) {
+  var cur = uSnap(), now = Date.now(), t = e.inputType || '';
+  if (!U.prev) { U.prev = cur; return; }
+  var co = uMergeable(t) && U.kind === t && U.hist.length && (now - U.t0) < 700;
+  if (!co) {                                // まとめられない編集 → 新しい段階として積む
+    U.hist.push(U.prev);
+    var lim = cur.v.length > 60000 ? 60 : 200;   // 大きなファイルでは記憶を押さえる
+    while (U.hist.length > lim) U.hist.shift();
+    U.redo = [];
+    U.kind = t;
+  }
+  U.t0 = now; U.prev = cur;
+});
+function uApply(h) {
+  var m = $('md');
+  m.value = h.v;
+  m.setSelectionRange(Math.min(h.s, h.v.length), Math.min(h.e, h.v.length));
+  U.prev = uSnap(); U.kind = ''; U.t0 = 0;
+  schedule(); caret(); m.focus();
+}
+function uProgram(fn) {          // JS から value を書き換える編集（input が飛ばないので手動で積む）
+  if (!U.prev) { fn(); return; }
+  U.hist.push(U.prev);
+  while (U.hist.length > (U.prev.v.length > 60000 ? 60 : 200)) U.hist.shift();
+  U.redo = []; U.kind = ''; U.t0 = 0;
+  fn();
+  U.prev = uSnap();
+}
+function uUndo() {
+  if (!U.hist.length) { msg('もとに戻すはありません'); return; }
+  U.redo.push(uSnap());
+  uApply(U.hist.pop());
+}
+function uRedo() {
+  if (!U.redo.length) { msg('やり直すものではありません'); return; }
+  U.hist.push(uSnap());
+  uApply(U.redo.pop());
+}
+function ctxHide() { $('ctx').style.display = 'none'; $('ctxf').style.display = 'none'; }
+function ctxPlace(m, e) {                      // 画面外にはみ出さない
+  m.style.display = 'block';
+  m.style.left = Math.min(e.clientX, window.innerWidth - m.offsetWidth - 6) + 'px';
+  m.style.top = Math.min(e.clientY, window.innerHeight - m.offsetHeight - 6) + 'px';
+}
+function ctxShow(e, on) {
+  ctxOn = on;
+  var m = $('ctx'), t = ctxSel();
+  var sel = on === 'md' ? t : String(window.getSelection()).length;
+  var has = sel > 0;
+  Array.prototype.forEach.call(m.children, function (d) {
+    var act = d.dataset.act;
+    if (!act) return;
+    var off = (act === 'cut' || act === 'del' || act === 'copy') && !has
+           || act === 'undo' && (on !== 'md' || !U.hist.length)
+           || act === 'redo' && (on !== 'md' || !U.redo.length)
+           || act === 'paste' && on !== 'md';
+    d.classList.toggle('off', off);
+  });
+  ctxPlace(m, e);
+}
+/* ---- 開きなおす（開くボタンの右クリック） ---- */
+function reloadFile() {
+  if (!S.path) return;
+  if (S.dirty && !confirm('変更を破棄して開き直しますか？')) return;
+  return apiCall('open_path', S.path).then(function (r) {
+    if (r && r.error) { msg('開き直せません: ' + r.error); return; }
+    show(r);
+    msg('開き直しました');
+  });
+}
+document.addEventListener('contextmenu', function (e) {
+  if (e.target === $('md')) { e.preventDefault(); ctxShow(e, 'md'); }
+  else if ($('preview-wrap').contains(e.target)) { e.preventDefault(); ctxShow(e, 'pv'); }
+  else if ($('b-open').contains(e.target) && S.path) {          // 開くボタン（ファイルが開いているときだけ）
+    e.preventDefault();
+    ctxPlace($('ctxf'), e);
+  }
+  else { ctxHide(); }                        // ツールバー等では何もしない（標準動作）
+});
+document.addEventListener('mousedown', ctxHide);
+window.addEventListener('blur', ctxHide);
+window.addEventListener('resize', ctxHide);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ctxHide(); });
+$('ctx').addEventListener('mousedown', function (e) {
+  var d = e.target.closest ? e.target.closest('div[data-act]') : null;
+  if (!d || d.classList.contains('off')) return;
+  e.preventDefault();                        // メニューが消えてエディタの選択が消えるのを防ぐ
+  var act = d.dataset.act, md = $('md');
+  ctxHide();
+  if (ctxOn === 'pv') {
+    if (act === 'copy') { ctxCopyText(String(window.getSelection())); }
+    else if (act === 'all') { var r = document.createRange(); r.selectNodeContents($('preview'));
+                              var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    return;
+  }
+  md.focus();
+  if (act === 'undo') { uUndo(); }
+  else if (act === 'redo') { uRedo(); }
+  else if (act === 'cut' || act === 'copy') {
+    if (!document.execCommand(act) && act === 'copy') { ctxCopyText(md.value.slice(md.selectionStart, md.selectionEnd)); }
+    if (act === 'cut') schedule();
+  }
+  else if (act === 'del') { if (ctxSel()) { document.execCommand('delete'); schedule(); } }
+  else if (act === 'all') { md.select(); }
+  else if (act === 'paste') {
+    if (!navigator.clipboard || !navigator.clipboard.readText) { msg('貼り付けは Ctrl+V を使ってください'); return; }
+    navigator.clipboard.readText().then(function (t) {
+      if (t) { document.execCommand('insertText', false, t); schedule(); }
+    }, function () { msg('貼り付けは Ctrl+V を使ってください'); });
+  }
+});
+$('ctxf').addEventListener('mousedown', function (e) {
+  var d = e.target.closest ? e.target.closest('div[data-fact]') : null;
+  if (!d) return;
+  e.preventDefault();
+  ctxHide();
+  if (d.dataset.fact === 'reload') reloadFile();
+});
+function ctxCopyText(t) {
+  if (!t) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(function () { msg('コピーしました'); },
+                                          function () { msg('コピーできませんでした'); });
+    return;
+  }
+  var ta = document.createElement('textarea');
+  ta.value = t; document.body.appendChild(ta); ta.select();
+  document.execCommand('copy'); document.body.removeChild(ta);
+  msg('コピーしました');
+}
 /* 印刷: WebView2 のプリンタ設定ダイアログ（プレビュー付き）が出る。
    「印刷」で継続、「キャンセル」で何も出力されない。用紙はプレビューのみ。 */
 function printDoc() {
@@ -689,7 +877,7 @@ function printDoc() {
 function save() { apiCall('save', $('md').value).then(function (r) { if (r && !r.error) { S.dirty = false; if (r.path) S.path = r.path; titleFile(); msg('保存しました'); } else if (r && r.error) msg(r.error); }); }
 function saveAs() { apiCall('save_as', $('md').value).then(function (r) { if (r && !r.error) { S.dirty = false; if (r.path) S.path = r.path; titleFile(); msg('保存しました'); } else if (r && r.error) msg(r.error); }); }
 
-$('b-new').onclick = function () { if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function(){ S.path=null; $('md').value=''; S.dirty=false; titleFile(); render(); }); } };
+$('b-new').onclick = function () { if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function(){ S.path=null; $('md').value=''; uReset(); S.dirty=false; titleFile(); render(); }); } };
 $('b-open').onclick = function () { var go = function(){ apiCall('open_dialog').then(show); }; if (S.dirty && !confirm('変更を破棄して開きますか？')) return; go(); };
 $('b-save').onclick = save;
 $('b-saveas').onclick = saveAs;

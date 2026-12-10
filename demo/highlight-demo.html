@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>構文強調表示サンプル (bat / sh / json / ini / python)</title>
+<title>構文強調表示サンプル (bat / sh / json / ini / python / powershell / c / cpp)</title>
 
 <style>
 :root {
@@ -105,10 +105,13 @@ pre code .n { color:#e0b070; }
 <body>
 
 <main>
-<h1>構文強調表示のサンプル（bat / sh）</h1>
-<p><code>language-bat</code> / <code>language-sh</code> の class だけを吐くようになっていたので、</p>
+<h1>構文強調表示のサンプル（bat / sh / json / ini / python / powershell / c / cpp）</h1>
+<p><code>language-bat</code> / <code>language-sh</code> / <code>language-json</code> / <code>language-ini</code> / <code>language-python</code> /</p>
+<p><code>language-powershell</code> / <code>language-c</code> / <code>language-cpp</code></p>
+<p>の class だけを吐くようになっていたので、</p>
 <p>軽量なハイライトを後から差し込めるか試すための実演です。</p>
 <p>同じ内容を HTML 側 (<code>highlight-demo.html</code>) で色付き表示しています。</p>
+<p>（<code>c</code> / <code>cpp</code> は exe 内蔵ではなく、同梱の <code>md2html-viewer\highlight.js</code> 側の追加です）</p>
 <h2>バッチファイル</h2>
 <pre><code class="language-bat">@echo off
 rem ASCII only on purpose: cmd.exe parses .cmd with the system code page.
@@ -165,6 +168,117 @@ echo "done: $count files -&gt; $OUT"</code></pre>
   "path": null,
   "size": 1.25e3
 }</code></pre>
+<h2>PowerShell</h2>
+<pre><code class="language-powershell"># md2html をまとめて流す（$ 変数・動詞-名詞・パラメータの確認用）
+param(
+    [string]$Src = "./docs",
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = "Stop"
+$files = Get-ChildItem -Path $Src -Filter *.md -File | Sort-Object Name
+
+foreach ($f in $files) {
+    $out = [IO.Path]::ChangeExtension($f.FullName, ".html")
+    Write-Host "convert $($f.Name) -&gt; $out" -ForegroundColor Green
+    if (-not $DryRun) {
+        md2html $f.FullName -o $out
+    }
+}
+
+&lt;#
+  ブロックコメントも色を付ける
+  $null 比較と -eq / -like の演算子
+#&gt;
+if ($files.Count -eq 0) {
+    Write-Warning "no markdown found in $Src"
+    exit 1
+}
+
+Write-Output ("done: {0} files" -f $files.Count)</code></pre>
+<h2>C</h2>
+<pre><code class="language-c">/* マージソート風の見本（プリプロセッサ・文字列・数値・キーワードの確認用） */
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+#define MAX_NAME 32
+#define PI 3.14159f
+
+typedef struct {
+    char name[MAX_NAME];
+    int  score;
+} Player;
+
+static int cmp_player(const void *a, const void *b)
+{
+    const Player *pa = (const Player *)a;
+    const Player *pb = (const Player *)b;
+    return pb-&gt;score - pa-&gt;score;   /* 点数の降順 */
+}
+
+int main(int argc, char **argv)
+{
+    Player list[3] = { {"taro", 120}, {"hanako", 300}, {"jiro", 0x2c} };
+    FILE *fp = fopen("out.txt", "w");
+    if (fp == NULL) {
+        fprintf(stderr, "cannot open\n");
+        return 1;
+    }
+    qsort(list, 3, sizeof(Player), cmp_player);
+    for (int i = 0; i &lt; 3; ++i) {
+        fprintf(fp, "%s\t%d\n", list[i].name, list[i].score);
+    }
+    fclose(fp);
+    printf("done: %s (argc=%d)\n", argv[0], argc);
+    return 0;
+}</code></pre>
+<h2>C++</h2>
+<pre><code class="language-cpp">// std:: とテンプレート、class / auto / nullptr の確認用
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+#include &lt;algorithm&gt;
+
+namespace demo {
+
+template &lt;typename T&gt;
+class Counter {
+public:
+    explicit Counter(const std::string &amp;label) : label_(label) {}
+
+    void add(T value) { data_.push_back(value); }
+    std::size_t size() const noexcept { return data_.size(); }
+
+    T total() const {
+        T sum{};
+        for (const auto &amp;v : data_) sum += v;
+        return sum;
+    }
+
+private:
+    std::string label_;
+    std::vector&lt;T&gt; data_;
+};
+
+}  // namespace demo
+
+int main()
+{
+    demo::Counter&lt;int&gt; c("scores");
+    for (int i = 1; i &lt;= 5; ++i) c.add(i * 10);
+
+    std::vector&lt;std::string&gt; names = {"taro", "hanako", "jiro"};
+    std::sort(names.begin(), names.end());
+
+    if (names.empty() == false) {
+        std::cout &lt;&lt; "total=" &lt;&lt; c.total()
+                  &lt;&lt; " first=" &lt;&lt; names.front() &lt;&lt; std::endl;
+    }
+    int *p = nullptr;
+    delete p;
+    return 0;
+}</code></pre>
 <h2>INI</h2>
 <pre><code class="language-ini">; md2html-viewer の設定例
 [general]
@@ -204,7 +318,23 @@ if __name__ == "__main__":
     print(None, True, 1.25e3, len(files))</code></pre>
 </main>
 <script>
+/* md2html-viewer / md2html の構文強調表示
+    内蔵（md2html.py）: bat / sh / json / ini / python / powershell
+    このファイルだけの追加: c / cpp（別名 c++, cc, cxx, h, hpp, hh）
+   ------------------------------------------------------------
+   このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
+   （読み込みはアプリの**起動時**。反映には起動し直しが必要）。
 
+   決まり:
+     ・HL_RULES のキー名 = Markdown のフェンスの言語名（```json なら json）
+     ・各要素は [クラス, 正規表現]。残りの文字列の**先頭から**順に当たり、
+       最初に当たったものを <span class="クラス"> で包みます。
+     ・クラスは CSS 側（highlight.css、なければ内蔵）で色を決めます。
+       .c コメント / .k 命令・キーワード / .v 変数・デコレータ / .s 文字列 / .n 数値
+     ・on / off は <html data-hl> で決まり、window.mdhl.on() / off() で切り替えられます。
+       （ビューアの 🎨 強調 ボタンがこれを叩きます）
+     ・HTML を直接触らず、textContent を自分でエスケープして <span> に組み直しています。
+        */
 var HL_RULES = {
   bat: [
     ['c', /^(?:rem\b|::)[^\n]*/i],
@@ -244,8 +374,25 @@ var HL_RULES = {
     ['k', /^(?:True|False|None)\b/],
     ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
     ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
+  ],
+  powershell: [
+    ['c', /^<#[\s\S]*?#>|^#[^\n]*/],
+    ['s', /^'[^']*'|^"(?:[^"`]|`[\s\S])*"/],
+    ['v', /^\$[\{(][^\n]*?[\)\}]|^\$[A-Za-z_][A-Za-z0-9_:]*/],
+    ['v', /^\$(?:true|false|null)\b/i],
+    ['k', /^(?:function|filter|param|begin|process|end|if|elseif|else|for|foreach|while|do|switch|return|break|continue|try|catch|finally|throw|in|class|enum|trap|exit|workflow)\b/i],
+    ['k', /^-(?:eq|ne|gt|lt|ge|le|like|notlike|match|notmatch|replace|contains|notcontains|in|not|and|or|xor|f|is|isnot)\b/i],
+    ['k', /^(?:Get|Set|New|Remove|Add|Write|Read|Test|Invoke|Start|Stop|Restart|Install|Uninstall|Import|Export|Select|Where|ForEach|Sort|Group|Format|Out|ConvertTo|ConvertFrom|Copy|Move|Rename|Clear|Show|Send|Wait|Use)-[A-Z][A-Za-z0-9]*\b/],
+    // 引数（--mode / --no-toggle / -Raw）。長い方から優先で、-- が 1 本ずつ分解されるのを防ぐ
+    ['v', /^--[A-Za-z][A-Za-z0-9-]*|^-[A-Za-z][A-Za-z0-9-]*/],
+    // 素の単語・パス（md2html.py / themes\plain.css など）。これを最後に食わせると
+    // 単語の途中がキーワード（in / do / if）に化けなくなる
+    ['p', /^[A-Za-z_][A-Za-z0-9_.\-\\]*/]
   ]
 };
+// フェンスに書かれやすい別名
+HL_RULES.ps1 = HL_RULES.powershell;
+HL_RULES.pwsh = HL_RULES.powershell;
 function hlEsc(t) {
   return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -311,6 +458,32 @@ function hlWatch() {
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', hlWatch);
 } else { hlWatch(); }
+/* ---- ここから追加言語（内蔵規則には含まれない） ---------------------------- */
+
+/* C / C++：コメント → プリプロセッサ → 文字列 → 数値 → キーワード の順で当てる。
+   数値は必ず単語として拾う（int2 の 2 が化けないようにする）。 */
+HL_RULES.c = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['k', /^#\s*(?:include|define|undef|ifdef|ifndef|endif|if|elif|else|pragma|error|warning|line)\b/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)[uUlLfF]*/],
+  ['v', /^(?:int|char|short|long|float|double|void|signed|unsigned|size_t|ssize_t|ptrdiff_t|wchar_t|bool|FILE|size_type)\b/],
+  ['k', /^(?:auto|const|static|extern|register|volatile|inline|restrict|struct|union|enum|typedef|sizeof|goto|break|continue|return|if|else|switch|case|default|for|while|do)\b/],
+  ['v', /^(?:NULL|EOF|stdin|stdout|stderr|true|false)\b/],
+  ['v', /^(?:printf|fprintf|sprintf|snprintf|scanf|fscanf|sscanf|malloc|calloc|realloc|free|memcpy|memmove|memset|strlen|strcpy|strncpy|strcmp|strncmp|strcat|fopen|fclose|fread|fwrite|fgets|fputs|fgetc|fputc|exit|abort)\b/]
+];
+/* C++ は C の規則に上乗せ（ concat なので順序は c → 追加 の順に評価される） */
+HL_RULES.cpp = HL_RULES.c.concat([
+  ['v', /^(?:class|struct|public|private|protected|virtual|override|final|template|typename|namespace|using|new|delete|try|catch|throw|friend|operator|explicit|constexpr|consteval|constinit|noexcept|decltype|auto|mutable|static_assert|static_cast|dynamic_cast|reinterpret_cast|const_cast|nullptr|this)\b/],
+  ['v', /^(?:std|string|vector|map|unordered_map|set|pair|array|unique_ptr|shared_ptr|make_unique|make_shared|cout|cin|cerr|endl|move|forward|sort|find|begin|end|push_back|emplace_back|size|empty)\b/]
+]);
+/* フェンスに書かれやすい別名 */
+HL_RULES['c++'] = HL_RULES.cpp;
+HL_RULES.cc = HL_RULES.cpp;
+HL_RULES.cxx = HL_RULES.cpp;
+HL_RULES.h = HL_RULES.c;
+HL_RULES.hpp = HL_RULES.cpp;
+HL_RULES.hh = HL_RULES.cpp;
 
 </script>
 </body>

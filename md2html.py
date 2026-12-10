@@ -215,8 +215,25 @@ var HL_RULES = {
     ['k', /^(?:True|False|None)\b/],
     ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
     ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
+  ],
+  powershell: [
+    ['c', /^<#[\s\S]*?#>|^#[^\n]*/],
+    ['s', /^'[^']*'|^"(?:[^"`]|`[\s\S])*"/],
+    ['v', /^\$[\{(][^\n]*?[\)\}]|^\$[A-Za-z_][A-Za-z0-9_:]*/],
+    ['v', /^\$(?:true|false|null)\b/i],
+    ['k', /^(?:function|filter|param|begin|process|end|if|elseif|else|for|foreach|while|do|switch|return|break|continue|try|catch|finally|throw|in|class|enum|trap|exit|workflow)\b/i],
+    ['k', /^-(?:eq|ne|gt|lt|ge|le|like|notlike|match|notmatch|replace|contains|notcontains|in|not|and|or|xor|f|is|isnot)\b/i],
+    ['k', /^(?:Get|Set|New|Remove|Add|Write|Read|Test|Invoke|Start|Stop|Restart|Install|Uninstall|Import|Export|Select|Where|ForEach|Sort|Group|Format|Out|ConvertTo|ConvertFrom|Copy|Move|Rename|Clear|Show|Send|Wait|Use)-[A-Z][A-Za-z0-9]*\b/],
+    // 引数（--mode / --no-toggle / -Raw）。長い方から優先で、-- が 1 本ずつ分解されるのを防ぐ
+    ['v', /^--[A-Za-z][A-Za-z0-9-]*|^-[A-Za-z][A-Za-z0-9-]*/],
+    // 素の単語・パス（md2html.py / themes\plain.css など）。これを最後に食わせると
+    // 単語の途中がキーワード（in / do / if）に化けなくなる
+    ['p', /^[A-Za-z_][A-Za-z0-9_.\-\\]*/]
   ]
 };
+// フェンスに書かれやすい別名
+HL_RULES.ps1 = HL_RULES.powershell;
+HL_RULES.pwsh = HL_RULES.powershell;
 function hlEsc(t) {
   return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

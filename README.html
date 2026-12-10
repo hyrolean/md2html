@@ -86,7 +86,13 @@ hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
 ul, ol { margin: 10px 0; padding-left: 22px; }
 li { margin: 4px 0; }
 img { max-width: 100%; height: auto; }
-code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono", monospace;
+/* 日本語を含むコードのためのフォント順。
+   SFMono / Consolas / Osaka-Mono はいずれも日本語グリフを持たない。
+   画面ではブラウザが暗黙にフォールバックするが、**印刷では fall back せず豆腐になる**
+   （実測: 印刷プレビューでコードブロック内の日本語だけ化けた）。
+   → 日本語を持つ固定ピッチフォンドを明示して、画面と印刷の見えを揃える。 */
+code { font: 13px/1.7 "SFMono-Regular", Consolas, "Osaka-Mono",
+       "MS Gothic", "Meiryo", monospace;
   background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--code-ink); }
 pre { background: var(--pre-bg); color: var(--pre-ink); padding: 14px 16px; border-radius: 9px; overflow-x: auto; }
 pre code { background: none; color: inherit; padding: 0; font-size: 12.8px; }
@@ -102,7 +108,25 @@ strong { color: var(--strong); }
   border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
   border-radius: 999px; padding: 6px 12px; font-size: 15px; line-height: 1; cursor: pointer; }
 .md-theme:hover { border-color: var(--blue); }
-@media print { .md-theme { display: none; } }
+@media print {
+  .md-theme { display: none; }
+  /* 印刷/PDF では日本語の自動フォールバックが効かず、コード内の日本語だけ別字になることがある。
+     印刷時だけは本文と同じ日本語フォントに固定して回避する。 */
+  pre, code { font-family: "Yu Gothic UI", Meiryo, "Hiragino Kaku Gothic ProN", "MS PGothic", sans-serif; }
+}
+
+pre code .c { color:#9fb0c3; font-style:italic; }
+pre code .k { color:#8fb4ff; font-weight:600; }
+pre code .v { color:#ffa99a; }
+pre code .s { color:#7fd8a6; }
+pre code .n { color:#e0b070; }
+@media print {
+  pre code .c { color:#4d5a6b; }
+  pre code .k { color:#133d9c; }
+  pre code .v { color:#9c1f1f; }
+  pre code .s { color:#0f5c34; }
+  pre code .n { color:#6b3a00; }
+}
 </style>
 </head>
 <body>
@@ -114,8 +138,7 @@ strong { color: var(--strong); }
 <ul><li>読みやすい日本語用の既定スタイル（フォント・表・コードブロック・引用）</li><li>ファイル1個（<code>md2html.py</code>）なので、どこにでもコピーして使えます</li><li>外部スクリプト・ネットワーク接続なし</li></ul>
 <hr>
 <h2>使い方</h2>
-<pre><code>
-# 一番よく使う形。README.md → README.html ができる
+<pre><code class="language-powershell"># 一番よく使う形。README.md → README.html ができる
 python md2html.py README.md
 
 # 出力先を指定する
@@ -128,12 +151,9 @@ python md2html.py note.md out.html --title "メモ" --css themes\dark.css
 python md2html.py note.md --fragment
 
 # 標準入力 → 標準出力（他のコマンドとつなぐ）
-Get-Content note.md -Raw | python md2html.py - -
-</code></pre>
+Get-Content note.md -Raw | python md2html.py - -</code></pre>
 <p>Windows では同梱のラッパーで <code>python</code> を省けます。</p>
-<pre><code>
-md2html.bat README.md
-</code></pre>
+<pre><code class="language-powershell">md2html.bat README.md</code></pre>
 <h3>オプション</h3>
 <table><thead><tr><th>オプション</th><th>意味</th></tr></thead><tbody><tr><td><code>src</code></td><td>入力 <code>.md</code>。<code>-</code> にすると標準入力から読みます</td></tr><tr><td><code>dst</code></td><td>出力 <code>.html</code>。省略すると <code>入力の名前.html</code>。<code>-</code> にすると標準出力</td></tr><tr><td><code>--title</code></td><td><code>&lt;title&gt;</code> の内容。省略時は最初の <code># 見出し</code>、それも無ければファイル名</td></tr><tr><td><code>--lang</code></td><td><code>&lt;html lang="…"&gt;</code>。既定は <code>ja</code></td></tr><tr><td><code>--css</code></td><td>既定スタイルの代わりに使う <code>.css</code> ファイル（同梱の <code>themes\</code> を使えます。<strong>このオプションをつけた出力には内蔵のモード切替は付きません</strong>）</td></tr><tr><td><code>--mode</code></td><td>初期の表示モード <code>auto</code> / <code>light</code> / <code>dark</code>。既定は <code>auto</code>（OS の設定に追随）</td></tr><tr><td><code>--no-toggle</code></td><td>☀ / 🌙 の切替ボタンを付けない</td></tr><tr><td><code>--fragment</code></td><td><code>&lt;html&gt;</code>・<code>&lt;head&gt;</code>・<code>&lt;style&gt;</code> を付けないで本文だけ出力します（標準出力）</td></tr><tr><td><code>--help</code></td><td>使い方を表示</td></tr></tbody></table>
 <hr>
@@ -147,27 +167,22 @@ md2html.bat README.md
 <hr>
 <h2>ライト / ダーク表示（既定でつきます）</h2>
 <p>既定スタイルには<strong>ライト・ダークの両方</strong>が入っていて、出力ページの<strong>右上に ☀ / 🌙 ボタン</strong>が出ます。</p>
-<pre><code>
-python md2html.py note.md                          # 初期は OS の設定に追随（auto）＋切替ボタン
+<pre><code class="language-powershell">python md2html.py note.md                          # 初期は OS の設定に追随（auto）＋切替ボタン
 python md2html.py note.md --mode dark              # 最初はダーク（読者はボタンで変えられます）
 python md2html.py note.md --mode light             # 最初はライト
 python md2html.py note.md --no-toggle              # ボタンを付けない
-python md2html.py note.md --mode dark --no-toggle  # ダーク固定（刷り込み・印刷配付用）
-</code></pre>
+python md2html.py note.md --mode dark --no-toggle  # ダーク固定（刷り込み・印刷配付用）</code></pre>
 <ul><li>読者がボタンを押すと、選んだモードがそのブラウザに<strong>記憶</strong>されます（<code>localStorage</code> のキー <code>md2html-theme</code>）</li><li>まだ一度も押していない間は、<strong>OS のダークモード設定に追随</strong>します</li><li>ページ読み込み時にクラスを当てるので、白から黒へ切り替わるちらつきは出ません</li><li>ボタンは<strong>印刷時に出てきません</strong>（<code>@media print</code> で非表示）</li><li>色はすべて CSS 変数です。<code>html.dark { … }</code> の塊を書き換えれば配色を丸ごと変えられます</li></ul>
 <p>実際の見え方は <code>demo\demo.html</code>（auto・ボタンあり）と <code>demo\demo_dark.html</code>（--mode dark）で確認できます。</p>
 <h3>CSS だけを差し替える</h3>
 <p>既定スタイルを使わず、CSS だけを別のファイルに差し替えられます。</p>
 <p><strong>この場合、内蔵のモード切替（ボタン・<code>html.dark</code>）は付きません。</strong> ダークにもしたいときは、差し替え先の CSS 側に <code>html.dark { … }</code> を用意してください。</p>
-<pre><code>
-python md2html.py note.md out.html --css themes\dark.css     # 暗色
-python md2html.py note.md out.html --css themes\plain.css    # 装飾なし（印刷・組み込み用）
-</code></pre>
+<pre><code class="language-powershell">python md2html.py note.md out.html --css themes\dark.css     # 暗色
+python md2html.py note.md out.html --css themes\plain.css    # 装飾なし（印刷・組み込み用）</code></pre>
 <p>自分で作る場合は、<code>themes\plain.css</code> をコピーして書き換えるのが手軽です。</p>
 <p>HTML は <code>&lt;main&gt;</code> の中に本文が入るので、<code>main { max-width: 880px; }</code> あたりが効きます。</p>
 <h2>Python から使う</h2>
-<pre><code>
-import sys
+<pre><code class="language-python">import sys
 sys.path.insert(0, r"H:\Scratch\md2html")     # md2html.py のあるフォルダ
 from md2html import convert, PAGE, CSS, THEME_HEAD, THEME_BTN
 
@@ -176,20 +191,16 @@ html = PAGE % {"lang": "ja", "title": "A", "css": CSS,
                "theme_head": THEME_HEAD % {"mode": "auto"},   # 不要なら ""
                "theme_btn": THEME_BTN,                        # 不要なら ""
                "body": body}
-open("a.html", "w", encoding="utf-8").write(html)
-</code></pre>
+open("a.html", "w", encoding="utf-8").write(html)</code></pre>
 <p><code>PAGE</code> の <code>theme_head</code> / <code>theme_btn</code> は空文字にすれば外せます（<code>--css</code> 相当）。</p>
 <hr>
 <h2>自分の環境で確かめる</h2>
-<pre><code>
-python test\check.py          # 「md2html 検査: 45 項目中 45 項目 OK」が出れば正常
-</code></pre>
+<pre><code class="language-powershell">python test\check.py          # 「md2html 検査: 45 項目中 45 項目 OK」が出れば正常</code></pre>
 <p><code>test\mdtest.md</code> を変換して、見出し・表・リスト・引用・コードブロック・リンク・画像・</p>
 <p>HTMLタグのエスケープなどを文字列で突き合わせる自己検査です。</p>
 <p>続けて <code>--mode</code> / <code>--no-toggle</code> / <code>--css</code> / <code>--fragment</code> の出力も実際に作って確かめます。</p>
 <h2>ファイル構成</h2>
-<pre><code>
-md2html.py            ツール本体（単一ファイル・標準ライブラリのみ）
+<pre><code>md2html.py            ツール本体（単一ファイル・標準ライブラリのみ）
 md2html.bat           Windows 用の薄いラッパー（py があればそれを使う）
 README.md             この説明書
 README.html           この説明書のHTML（このツール自身で作ったもの）
@@ -200,12 +211,138 @@ demo\demo_plain.html  同じものを --css themes\plain.css で作ったもの�
 themes\dark.css       差し替え用テーマ（暗色）
 themes\plain.css      差し替え用テーマ（装飾なし）
 test\mdtest.md        検査用の材料
-test\check.py         検査スクリプト
-</code></pre>
+test\check.py         検査スクリプト</code></pre>
 <h2>つまったとき</h2>
 <table><thead><tr><th>症状</th><th>対処</th></tr></thead><tbody><tr><td><code>python が認識されません</code></td><td><code>py -3 md2html.py ...</code> で試す。どちらも無ければ Python をインストール（3.8 以上。開発・検証は 3.12 / Windows）</td></tr><tr><td>標準出力が文字化けする（Windows）</td><td>出力をファイルに書き出すか、先に <code>$env:PYTHONIOENCODING="utf-8"</code></td></tr><tr><td>画像が表示されない</td><td><code>![](画像パス)</code> は<strong>そのままで出力</strong>されます。HTML からの相対パスになっているか確認</td></tr><tr><td>表が崩れる</td><td>2行目の <code>| --- |</code> が全列分あるか、表の前後に空行があるか確認</td></tr><tr><td>リストが1項目ずつバラける</td><td>項目の間に<strong>空行を入れない</strong>でください（空行があると別リストになります）</td></tr><tr><td>段落がくっつく</td><td>段落の間は空行を1つ入れてください</td></tr><tr><td>凝った記法が消えた/崩れた</td><td>上記「変換されないもの」に該当します。素のHTMLを直接書くか、Markdown本体側を単純化してください</td></tr></tbody></table>
 <hr>
 <p>免責: 自己利用用です。出力HTMLの見た目は予告なく変えることがあります。</p>
 </main>
+<script>
+
+var HL_RULES = {
+  bat: [
+    ['c', /^(?:rem\b|::)[^\n]*/i],
+    ['s', /^"[^"]*"/],
+    ['v', /^%[^%\s]*%|^![A-Za-z_][A-Za-z0-9_]*!|^~[~dp][A-Za-z0-9]?(?::[tadx]=)?[^%\s]*%?/],
+    ['k', /^@(?:echo|setlocal|endlocal|exit|call|goto|if|for|set|title|pushd|popd)\b/i],
+    ['k', /^\.bat\b|^\.cmd\b/i],
+    ['n', /^\/[A-Za-z]\b/]
+  ],
+  sh: [
+    ['c', /^#[^\n]*/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['v', /^\$\{[^}]*\}|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
+    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
+    ['k', /^\[\[?|]]\?/]
+  ],
+  json: [
+    ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
+    ['k', /^"[^"]*"(?=\s*:)/],
+    ['s', /^"[^"]*"/],
+    ['v', /^(?:true|false|null)\b/],
+    ['n', /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/]
+  ],
+  ini: [
+    ['c', /^[;#][^\n]*/],
+    ['k', /^\[[^\]\n]*\]/],
+    ['v', /^[A-Za-z0-9_.\-]+(?=\s*=)/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    ['n', /^-?\d+(?:\.\d+)?/]
+  ],
+  python: [
+    ['c', /^#[^\n]*/],
+    ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
+    ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
+    ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
+    ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
+    ['k', /^(?:True|False|None)\b/],
+    ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
+    ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
+  ],
+  powershell: [
+    ['c', /^<#[\s\S]*?#>|^#[^\n]*/],
+    ['s', /^'[^']*'|^"(?:[^"`]|`[\s\S])*"/],
+    ['v', /^\$[\{(][^\n]*?[\)\}]|^\$[A-Za-z_][A-Za-z0-9_:]*/],
+    ['v', /^\$(?:true|false|null)\b/i],
+    ['k', /^(?:function|filter|param|begin|process|end|if|elseif|else|for|foreach|while|do|switch|return|break|continue|try|catch|finally|throw|in|class|enum|trap|exit|workflow)\b/i],
+    ['k', /^-(?:eq|ne|gt|lt|ge|le|like|notlike|match|notmatch|replace|contains|notcontains|in|not|and|or|xor|f|is|isnot)\b/i],
+    ['k', /^(?:Get|Set|New|Remove|Add|Write|Read|Test|Invoke|Start|Stop|Restart|Install|Uninstall|Import|Export|Select|Where|ForEach|Sort|Group|Format|Out|ConvertTo|ConvertFrom|Copy|Move|Rename|Clear|Show|Send|Wait|Use)-[A-Z][A-Za-z0-9]*\b/],
+    // 引数（--mode / --no-toggle / -Raw）。長い方から優先で、-- が 1 本ずつ分解されるのを防ぐ
+    ['v', /^--[A-Za-z][A-Za-z0-9-]*|^-[A-Za-z][A-Za-z0-9-]*/],
+    // 素の単語・パス（md2html.py / themes\plain.css など）。これを最後に食わせると
+    // 単語の途中がキーワード（in / do / if）に化けなくなる
+    ['p', /^[A-Za-z_][A-Za-z0-9_.\-\\]*/]
+  ]
+};
+// フェンスに書かれやすい別名
+HL_RULES.ps1 = HL_RULES.powershell;
+HL_RULES.pwsh = HL_RULES.powershell;
+function hlEsc(t) {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function hlRun(text, rules) {
+  var out = '', rest = text, hit, i, m;
+  while (rest.length) {
+    hit = null;
+    for (i = 0; i < rules.length; i++) {
+      m = rules[i][1].exec(rest);
+      if (m && m[0].length) { hit = [rules[i][0], m[0]]; break; }
+    }
+    if (!hit) { out += hlEsc(rest.charAt(0)); rest = rest.slice(1); continue; }
+    out += '<span class="' + hit[0] + '">' + hlEsc(hit[1]) + '</span>';
+    rest = rest.slice(hit[1].length);
+  }
+  return out;
+}
+function hlBlocks(root) {
+  return (root || document).querySelectorAll('pre code[class^="language-"]');
+}
+function hlEnabled() {
+  return document.documentElement.getAttribute('data-hl') !== 'off';
+}
+function hlApply(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (b.dataset.hl) continue;                    // 加工済みをもう一度触らない（無限ループ防止）
+    var lang = b.className.replace('language-', '').split(/\s+/)[0];
+    var rules = HL_RULES[lang];
+    if (rules) {
+      b.dataset.raw = b.textContent;               // off のときに戻す元
+      b.dataset.hl = lang;
+      b.innerHTML = hlRun(b.dataset.raw, rules);
+    }
+  }
+}
+function hlClear(root) {
+  var blocks = hlBlocks(root);
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (!b.dataset.hl) continue;
+    b.textContent = b.dataset.raw;
+    delete b.dataset.hl;
+    delete b.dataset.raw;
+  }
+}
+function hlRefresh() {
+  if (hlEnabled()) { hlApply(document); } else { hlClear(document); }
+}
+window.mdhl = {
+  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlApply(document); },
+  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlClear(document); }
+};
+function hlWatch() {
+  hlRefresh();
+  var p = document.getElementById('preview');
+  if (!p || p.dataset.hlwatch) return;
+  p.dataset.hlwatch = '1';
+  // プレビューは打ち込みのたびに描き直されるので、変化を見張って再適用する
+  new MutationObserver(function () { hlRefresh(); }).observe(p, { childList: true, subtree: true });
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', hlWatch);
+} else { hlWatch(); }
+
+</script>
 </body>
 </html>
