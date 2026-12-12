@@ -47,7 +47,7 @@ md2html.bat README.md
 | `--no-toggle` | ☀ / 🌙 の切替ボタンを付けない |
 | `--fragment` | `<html>`・`<head>`・`<style>` を付けないで本文だけ出力します（標準出力） |
 | `--no-highlight` | コードの構文強調表示（CSS+JS）を付けません。出力が軽くなります |
-| `--hl-js` | 内蔵の強調表示スクリプトの代わりに読み込む JS ファイル。内蔵は **`bat` / `sh` / `json` / `ini` / `powershell` の 5 言語だけ**なので、それ他（`python` / `typescript` / `php` / `vb` / `plsql` / `xml` / `html` / `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `makefile` など）も塗りたいときは `--hl-js md2html-viewer\highlight.js` とします |
+| `--hl-js` | 内蔵の強調表示スクリプトの代わりに読み込む JS ファイル。内蔵は **`bat` / `sh` / `json` / `ini` / `powershell` の 5 言語だけ**なので、それ他（`python` / `typescript` / `php` / `vb` / `plsql` / `xml` / `html` / `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `sql` / `makefile` など）も塗りたいときは `--hl-js md2html-viewer\highlight.js` とします |
 | `--hl-full` | 既定は Markdown のフェンスで**使っている言語だけ**の規則を埋め込みます。これを付けると全言語ぶんを埋め込みます（後から言語名を足す予定の文書など） |
 | `--help` | 使い方を表示 |
 

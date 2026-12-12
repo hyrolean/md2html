@@ -5,7 +5,7 @@
                  csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
                  php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
                  plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
-                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / makefile(make, mk, mak)
+                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / sql(mysql, postgres, sqlite) / makefile(make, mk, mak)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
    （描画のたびにこのファイルを読み直すので、アプリの**再起動は不要**）。
@@ -321,6 +321,24 @@ HL_RULES.vb = [
   ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
 ];
 
+/* SQL（DB 非依存の素の SQL。大文字小文字は区別しない）：
+   コメント（2 連続ダッシュ・ブロック・MySQL の #）→ ドル引用（$tag$ … $tag$）→ 文字列と引用子 →
+   組み込み関数 → 型とキーワード → バインド（:name / $1 / @name）→ 数値 → 素の名前。
+   PL/SQL のような手続き構文は plsql 側が担当する。 */
+HL_RULES.sql = [
+  ['c', /^--[^\n]*|^\/\*[\s\S]*?\*\/|^#[^\n]*/],
+  ['k', /^::/],
+  ['s', /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/],
+  ['s', /^'(?:[^']|'')*'/],
+  ['v', /^"(?:[^"]|"")*"|^`[^`]*`/],
+  ['v', /^(?:COUNT|SUM|AVG|MIN|MAX|COALESCE|NULLIF|IFNULL|ISNULL|CONCAT|CONCAT_WS|SUBSTRING|SUBSTR|LENGTH|CHAR_LENGTH|TRIM|BTRIM|LTRIM|RTRIM|UPPER|LOWER|LPAD|RPAD|SPLIT_PART|TRANSLATE|ROUND|FLOOR|CEIL|CEILING|ABS|MOD|POWER|SQRT|SIGN|GREATEST|LEAST|RANDOM|GEN_RANDOM_UUID|UUID_GENERATE_V4|NOW|CURRENT_DATE|CURRENT_TIME|CURRENT_TIMESTAMP|LOCALTIME|LOCALTIMESTAMP|DATE_TRUNC|DATE_PART|DATEDIFF|DATE_ADD|DATE_SUB|EXTRACT|TO_CHAR|TO_DATE|TO_NUMBER|TO_TIMESTAMP|FORMAT|CAST|CONVERT|ROW_NUMBER|RANK|DENSE_RANK|PERCENT_RANK|NTILE|LAG|LEAD|FIRST_VALUE|LAST_VALUE|NTH_VALUE|STRING_AGG|GROUP_CONCAT|LISTAGG|JSON_EXTRACT|JSONB_BUILD_OBJECT|ARRAY_AGG|BOOL_AND|BOOL_OR|EVERY|GENERATE_SERIES)\b/i],
+  ['k', /^(?:SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|OR|REPLACE|ALTER|DROP|TRUNCATE|TABLE|VIEW|MATERIALIZED|INDEX|SCHEMA|DATABASE|SEQUENCE|TRIGGER|PROCEDURE|FUNCTION|MERGE|USING|ON|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|NATURAL|CROSS|GROUP|BY|HAVING|ORDER|ASC|DESC|DISTINCT|UNION|INTERSECT|EXCEPT|ALL|LIMIT|OFFSET|FETCH|NEXT|FIRST|ROW|ROWS|RANGE|PRECEDING|FOLLOWING|UNBOUNDED|ONLY|PARTITION|OVER|WINDOW|WITHIN|FILTER|WITH|AS|AND|NOT|NULL|IS|IN|BETWEEN|LIKE|ILIKE|RLIKE|SIMILAR|TO|REGEXP|EXISTS|ANY|SOME|CASE|WHEN|THEN|ELSE|END|PRIMARY|KEY|FOREIGN|REFERENCES|UNIQUE|CHECK|CONSTRAINT|CASCADE|RESTRICT|IGNORE|CONFLICT|DO|NOTHING|RETURNING|BEGIN|COMMIT|ROLLBACK|TRANSACTION|SAVEPOINT|GRANT|REVOKE|ADD|COLUMN|IF|DEFAULT|LANGUAGE|STABLE|IMMUTABLE|VOLATILE|RETURNS|STRICT|AS|DECLARE|CALL|EXECUTE|TOP|GO|IDENTITY|AUTO_INCREMENT|WITHOUT|DATA|TEMP|TEMPORARY|STORED|VIRTUAL|GENERATED|ALWAYS|NULLS|LAST|INCLUDE|CONCURRENTLY|VACUUM|ANALYZE|EXPLAIN|ANALYSE|SHOW|DESCRIBE|USE|ENGINE|COMMENT)\b/i],
+  ['k', /^(?:INT|INTEGER|BIGINT|SMALLINT|TINYINT|MEDIUMINT|INT2|INT4|INT8|SERIAL|BIGSERIAL|SMALLSERIAL|DECIMAL|NUMERIC|FLOAT|DOUBLE|PRECISION|REAL|FLOAT4|FLOAT8|BOOLEAN|BOOL|BIT|CHAR|VARCHAR|CHARACTER|VARYING|TEXT|TINYTEXT|CLOB|BLOB|BYTEA|BINARY|VARBINARY|DATE|TIME|TIMESTAMP|TIMESTAMPTZ|DATETIME|INTERVAL|YEAR|UUID|JSON|JSONB|XML|ARRAY|ENUM|SET|MONEY|CIDR|INET|MACADDR|POINT|GEOMETRY|GEOGRAPHY|NUMRANGE|TSTZRANGE)\b/i],
+  ['v', /^:[A-Za-z_][A-Za-z0-9_]*|^\$\d+|^@@?[A-Za-z_][A-Za-z0-9_]*/],
+  ['n', /^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_$#]*/]
+];
+
 HL_RULES.plsql = [
   ['c', /^--[^\n]*|^\/\*[\s\S]*?\*\//],
   // Oracle は ' が文字列、" は区切り識別子
@@ -352,7 +370,14 @@ HL_RULES.vbs = HL_RULES.vb;
 HL_RULES.vba = HL_RULES.vb;
 HL_RULES.vbnet = HL_RULES.vb;
 HL_RULES.basic = HL_RULES.vb;
-HL_RULES.sql = HL_RULES.plsql;
+HL_RULES.mysql = HL_RULES.sql;
+HL_RULES.mariadb = HL_RULES.sql;
+HL_RULES.postgres = HL_RULES.sql;
+HL_RULES.postgresql = HL_RULES.sql;
+HL_RULES.psql = HL_RULES.sql;
+HL_RULES.sqlite = HL_RULES.sql;
+HL_RULES.tsql = HL_RULES.sql;
+HL_RULES.mssql = HL_RULES.sql;
 HL_RULES.pls = HL_RULES.plsql;
 HL_RULES.oracle = HL_RULES.plsql;
 

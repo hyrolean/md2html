@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>構文強調表示のサンプル（30 言語）</title>
+<title>構文強調表示のサンプル（31 言語）</title>
 <script>
 (function () {
   var KEY = 'md2html-theme', DEF = 'auto';
@@ -141,10 +141,10 @@ pre > .md-copy:hover { background:rgba(127,127,127,.30); }
 <body>
 <button class="md-theme" aria-pressed="false" title="ダーク表示にする">🌙</button>
 <main>
-<h1>構文強調表示のサンプル（30 言語）</h1>
+<h1>構文強調表示のサンプル（31 言語）</h1>
 <p>フェンスに書ける言語名: <code>bat</code> / <code>sh</code> / <code>json</code> / <code>ini</code> / <code>python</code> / <code>powershell</code> /</p>
 <p><code>typescript</code> / <code>javascript</code> / <code>java</code> / <code>csharp</code> / <code>pascal</code> / <code>go</code> / <code>ruby</code> / <code>perl</code> /</p>
-<p><code>php</code> / <code>cobol</code> / <code>vb</code> / <code>plsql</code> / <code>c</code> / <code>cpp</code> / <code>xml</code>（<code>html</code>）/ <code>rust</code> / <code>kotlin</code> / <code>haskell</code> / <code>r</code> / <code>zig</code> / <code>lisp</code> / <code>fortran</code> / <code>makefile</code></p>
+<p><code>php</code> / <code>cobol</code> / <code>vb</code> / <code>plsql</code> / <code>c</code> / <code>cpp</code> / <code>xml</code>（<code>html</code>）/ <code>rust</code> / <code>kotlin</code> / <code>haskell</code> / <code>r</code> / <code>zig</code> / <code>lisp</code> / <code>fortran</code> / <code>sql</code> / <code>makefile</code></p>
 <p>変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。</p>
 <p>同じ内容を HTML 側 (<code>highlight-demo.html</code>) で色付き表示しています。</p>
 <p>（exe 内蔵は <code>bat</code> / <code>sh</code> / <code>json</code> / <code>ini</code> / <code>powershell</code> の 5 つだけ。それ以外は同梱の</p>
@@ -738,6 +738,44 @@ Public Function CollectFiles(ByVal folderPath As String, _
 Failed:
     Err.Raise vbObjectError + 5, , Err.Description
 End Function</code></pre>
+<h2>SQL</h2>
+<pre><code class="language-sql">-- 今月の成約を件数と金額で並べる（DB 非依存の素の SQL）
+# MySQL 風の行コメントも塗る
+/* ブロックコメント
+   は複数行またぐ */
+SET @report_month = '2026-12';
+
+WITH monthly AS (
+    SELECT o.id,
+           c."Customer Name"              AS customer,
+           date_trunc('month', o.made_at) AS month,
+           sum(o.amount)                  AS total,
+           COUNT(*)                       AS hits
+    FROM   orders AS o
+    JOIN   customers AS c ON c.id = o.customer_id
+    WHERE  o.made_at &gt;= '2026-12-01'
+      AND  o.status &lt;&gt; 'cancelled'
+      AND  c.region IN ('kanto', 'kansai')
+      AND  o.customer_id = $1
+    GROUP  BY 1, 2, 3
+    HAVING sum(o.amount) &gt; 10000
+)
+SELECT customer, month, total,
+       ROW_NUMBER() OVER (PARTITION BY month ORDER BY total DESC) AS rnk
+FROM   monthly
+WHERE  total IS NOT NULL
+  AND  hits &gt;= :min_hits
+ORDER  BY month ASC, total DESC
+LIMIT  20 OFFSET 0;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id       BIGSERIAL PRIMARY KEY,
+    note     VARCHAR(120)  NULL,
+    body     JSONB         DEFAULT '{}'::jsonb,
+    created  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE FUNCTION one() RETURNS int LANGUAGE sql AS $fn$ SELECT 1; $fn$;</code></pre>
 <h2>PL/SQL</h2>
 <pre><code class="language-plsql">-- Oracle パッケージ本体。-- から行末まで、/* */ は範囲コメント
 CREATE OR REPLACE PACKAGE BODY demo AS
@@ -1042,7 +1080,7 @@ endif</code></pre>
                  csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
                  php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
                  plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
-                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / makefile(make, mk, mak)
+                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / sql(mysql, postgres, sqlite) / makefile(make, mk, mak)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
    （描画のたびにこのファイルを読み直すので、アプリの**再起動は不要**）。
@@ -1358,6 +1396,24 @@ HL_RULES.vb = [
   ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
 ];
 
+/* SQL（DB 非依存の素の SQL。大文字小文字は区別しない）：
+   コメント（2 連続ダッシュ・ブロック・MySQL の #）→ ドル引用（$tag$ … $tag$）→ 文字列と引用子 →
+   組み込み関数 → 型とキーワード → バインド（:name / $1 / @name）→ 数値 → 素の名前。
+   PL/SQL のような手続き構文は plsql 側が担当する。 */
+HL_RULES.sql = [
+  ['c', /^--[^\n]*|^\/\*[\s\S]*?\*\/|^#[^\n]*/],
+  ['k', /^::/],
+  ['s', /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/],
+  ['s', /^'(?:[^']|'')*'/],
+  ['v', /^"(?:[^"]|"")*"|^`[^`]*`/],
+  ['v', /^(?:COUNT|SUM|AVG|MIN|MAX|COALESCE|NULLIF|IFNULL|ISNULL|CONCAT|CONCAT_WS|SUBSTRING|SUBSTR|LENGTH|CHAR_LENGTH|TRIM|BTRIM|LTRIM|RTRIM|UPPER|LOWER|LPAD|RPAD|SPLIT_PART|TRANSLATE|ROUND|FLOOR|CEIL|CEILING|ABS|MOD|POWER|SQRT|SIGN|GREATEST|LEAST|RANDOM|GEN_RANDOM_UUID|UUID_GENERATE_V4|NOW|CURRENT_DATE|CURRENT_TIME|CURRENT_TIMESTAMP|LOCALTIME|LOCALTIMESTAMP|DATE_TRUNC|DATE_PART|DATEDIFF|DATE_ADD|DATE_SUB|EXTRACT|TO_CHAR|TO_DATE|TO_NUMBER|TO_TIMESTAMP|FORMAT|CAST|CONVERT|ROW_NUMBER|RANK|DENSE_RANK|PERCENT_RANK|NTILE|LAG|LEAD|FIRST_VALUE|LAST_VALUE|NTH_VALUE|STRING_AGG|GROUP_CONCAT|LISTAGG|JSON_EXTRACT|JSONB_BUILD_OBJECT|ARRAY_AGG|BOOL_AND|BOOL_OR|EVERY|GENERATE_SERIES)\b/i],
+  ['k', /^(?:SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|OR|REPLACE|ALTER|DROP|TRUNCATE|TABLE|VIEW|MATERIALIZED|INDEX|SCHEMA|DATABASE|SEQUENCE|TRIGGER|PROCEDURE|FUNCTION|MERGE|USING|ON|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|NATURAL|CROSS|GROUP|BY|HAVING|ORDER|ASC|DESC|DISTINCT|UNION|INTERSECT|EXCEPT|ALL|LIMIT|OFFSET|FETCH|NEXT|FIRST|ROW|ROWS|RANGE|PRECEDING|FOLLOWING|UNBOUNDED|ONLY|PARTITION|OVER|WINDOW|WITHIN|FILTER|WITH|AS|AND|NOT|NULL|IS|IN|BETWEEN|LIKE|ILIKE|RLIKE|SIMILAR|TO|REGEXP|EXISTS|ANY|SOME|CASE|WHEN|THEN|ELSE|END|PRIMARY|KEY|FOREIGN|REFERENCES|UNIQUE|CHECK|CONSTRAINT|CASCADE|RESTRICT|IGNORE|CONFLICT|DO|NOTHING|RETURNING|BEGIN|COMMIT|ROLLBACK|TRANSACTION|SAVEPOINT|GRANT|REVOKE|ADD|COLUMN|IF|DEFAULT|LANGUAGE|STABLE|IMMUTABLE|VOLATILE|RETURNS|STRICT|AS|DECLARE|CALL|EXECUTE|TOP|GO|IDENTITY|AUTO_INCREMENT|WITHOUT|DATA|TEMP|TEMPORARY|STORED|VIRTUAL|GENERATED|ALWAYS|NULLS|LAST|INCLUDE|CONCURRENTLY|VACUUM|ANALYZE|EXPLAIN|ANALYSE|SHOW|DESCRIBE|USE|ENGINE|COMMENT)\b/i],
+  ['k', /^(?:INT|INTEGER|BIGINT|SMALLINT|TINYINT|MEDIUMINT|INT2|INT4|INT8|SERIAL|BIGSERIAL|SMALLSERIAL|DECIMAL|NUMERIC|FLOAT|DOUBLE|PRECISION|REAL|FLOAT4|FLOAT8|BOOLEAN|BOOL|BIT|CHAR|VARCHAR|CHARACTER|VARYING|TEXT|TINYTEXT|CLOB|BLOB|BYTEA|BINARY|VARBINARY|DATE|TIME|TIMESTAMP|TIMESTAMPTZ|DATETIME|INTERVAL|YEAR|UUID|JSON|JSONB|XML|ARRAY|ENUM|SET|MONEY|CIDR|INET|MACADDR|POINT|GEOMETRY|GEOGRAPHY|NUMRANGE|TSTZRANGE)\b/i],
+  ['v', /^:[A-Za-z_][A-Za-z0-9_]*|^\$\d+|^@@?[A-Za-z_][A-Za-z0-9_]*/],
+  ['n', /^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_$#]*/]
+];
+
 HL_RULES.plsql = [
   ['c', /^--[^\n]*|^\/\*[\s\S]*?\*\//],
   // Oracle は ' が文字列、" は区切り識別子
@@ -1389,7 +1445,14 @@ HL_RULES.vbs = HL_RULES.vb;
 HL_RULES.vba = HL_RULES.vb;
 HL_RULES.vbnet = HL_RULES.vb;
 HL_RULES.basic = HL_RULES.vb;
-HL_RULES.sql = HL_RULES.plsql;
+HL_RULES.mysql = HL_RULES.sql;
+HL_RULES.mariadb = HL_RULES.sql;
+HL_RULES.postgres = HL_RULES.sql;
+HL_RULES.postgresql = HL_RULES.sql;
+HL_RULES.psql = HL_RULES.sql;
+HL_RULES.sqlite = HL_RULES.sql;
+HL_RULES.tsql = HL_RULES.sql;
+HL_RULES.mssql = HL_RULES.sql;
 HL_RULES.pls = HL_RULES.plsql;
 HL_RULES.oracle = HL_RULES.plsql;
 

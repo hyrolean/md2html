@@ -135,6 +135,7 @@ md2html-viewer.exe D:\notes\hogehoge.md
 | `cobol` | `IDENTIFICATION DIVISION` などの節・`MOVE` / `PERFORM` / `IF` などの命令・レベル番号（`01` / `05`）・`PIC` / `VALUE`・文字列。大文字小文字は問いません |
 | `vb` | `'` / `REM` コメント・`Dim` / `Set` / `For Each` などのキーワード・型名（`String` / `Collection`）・`MsgBox` / `CreateObject` などのヘルパ・文字列・数値。大文字小文字は問いません |
 | `plsql` | `--` / `/* */` コメント・`SELECT` / `BEGIN` / `EXCEPTION` などのキーワード・型名（`VARCHAR2` / `PLS_INTEGER`）・`DBMS_OUTPUT` や `COUNT` などの関数・`%TYPE`・`''` で重ねた文字列・数値。大文字小文字は問いません |
+| `sql` | コメント（`--` / ブロック / MySQL 風の `#`）・文字列・PostgreSQL の `$tag$ … $tag$`・引用子（`"Customer Name"` / `` `name` ``）・キーワード（`SELECT` / `JOIN` / `GROUP BY` / `WITH` / `CREATE TABLE` …）・型（`BIGINT` / `JSONB` / `TIMESTAMP` …）・組み込み関数（`sum` / `date_trunc` / `ROW_NUMBER` …）・バインド（`:name` / `$1` / `@name`）・キャスト `::`。大文字小文字は問いません |
 | `c` **`cpp`** | コメント・プリプロセッサ（`#include` など）・文字列／文字リテラル・キーワード・型・ライブラリ関数・数値（16 進も） |
 | `xml` / `html` | 宣言（`<?xml … ?>`・`<!DOCTYPE …>`）・コメント（`<!-- -->`）・タグ名・属性名・属性値（`""` でも `''` でも）・実体（`&amp;`）・CDATA |
 | `rust` | コメント（`//`・`/* */`）・キーワード・型（`Vec` / `Option` / `u8` など）・マクロ（`println!` / `vec!`）・属性（`#[derive(…)]`）・ライフタイム（`'a`）・文字列（raw・char 含む）・数値（`0xFF_u8` / `1_000` も） |
@@ -150,7 +151,9 @@ md2html-viewer.exe D:\notes\hogehoge.md
 `typescript` は **`ts` / `tsx` と書いても同じ**結果になります。
 `javascript` は **`js` / `jsx` と書いても同じ**結果になります。
 `csharp` は **`cs` / `c#`**、`pascal` は **`pas` / `delphi`**、`ruby` は **`rb`**、`perl` は **`pl`**、`cobol` は **`cob`** と書いても同じです。
-`vb` は **`vba` / `vbscript` / `vbs` / `vbnet` / `basic`**、`plsql` は **`sql` / `pls` / `oracle`** と書いても同じです（VBA と VBScript は同じ規則、`sql` は PL/SQL 込みの語彙です）。
+`vb` は **`vba` / `vbscript` / `vbs` / `vbnet` / `basic`**、`plsql` は **`pls` / `oracle`**、`sql` は **`mysql` / `mariadb` / `postgres` / `postgresql` / `psql` / `sqlite` / `tsql` / `mssql`** と書いても同じです（VBA と VBScript は同じ規則。`sql` は DB 非依存の素の SQL で、手続き構文まで塗りたいときは `plsql` を使います）。
+
+GitHub 上の README で色を付けてもらいたいときは `sql` が無難です（GitHub 側の判定は `plsql` を拾えないことがあり、その場合はフェンス名を `sql` にすると出ます）。
 `c` は **`h`**、`cpp` は **`c++` / `cc` / `cxx` / `hpp` / `hh`** と書いても同じです。
 `xml` は **`html` / `htm` / `xhtml` / `svg`** と書いても同じです（HTML と XML は同じ規則です）。
 `rust` は **`rs`**、`kotlin` は **`kt`**、`haskell` は **`hs`**、`r` は **`rscript`** / **`R`**（大文字のフェンスでも塗れます）、`lisp` は **`cl`** / **`elisp`**、`fortran` は **`f90`** / **`f95`** / **`for`**、`makefile` は **`make` / `mk` / `mak`** と書いても同じです。
@@ -252,6 +255,7 @@ build_md2html-viewer.bat
 - **コードブロックのコピーボタン**を追加。コードの上にマウスを載せると右上に **⧉ コピー** が出ます（クリックで中身がクリップボードへ。キーボードでも `Tab` で辿れます）。印刷時には出ません
 - **python と sh の不要な強調を修正**。`os.path.join` の `in`、`with` などに単語の途中が巻き込まれることはありませんでした。sh の `[[ ]]` も塗らなくしました
 - **Kotlin の構文強調表示**に対応（`kotlin` / `kt`）。KDoc・`@アノテーション`・型名・`fun` / `val` / `data class` / `when` などのキーワード・補間文字列（`${…}`）と raw 文字列・char・`Task::name` のような関数参照・`1_000_000L` / `1.5f` まで塗ります。これも `highlight.js` 側の追加なので **exe の再ビルドは不要**です
+- **素の SQL の構文強調表示**を追加（`sql` / `mysql` / `postgres` / `sqlite` など）。これまで `sql` は PL/SQL の別名でしたが、**DB 非依存の独立した規則**にしました。ブロックコメントと MySQL 風の `#`、PostgreSQL の `$tag$ … $tag$`、引用子、`:name` / `$1` / `@name` のバインド、`::` キャストまで塗ります（GitHub 上で `plsql` が認識されないときの受け皿にもなります）
 - **Lisp / FORTRAN の構文強調表示**に対応（`lisp` / `cl` / `elisp`、`fortran` / `f90` / `f95` / `for`）。Lisp は `#| … |#` コメント・`#\Newline`・`*md-dir*`・`&optional`・`#x2A` `3/4` まで、FORTRAN は `.true.` / `.and.`・`allocate` / `intent(in)`・`1_000` / `1.0d0` / `3_dp` まで、大文字で書いても塗ります。いずれも `highlight.js` 側なので **exe の再ビルドは不要**です
 - **Haskell / R / Zig の構文強調表示**に対応（`haskell` / `hs`、`r` / `rscript` / `R`、`zig`）。Haskell は `{-# LANGUAGE … #-}` と `{-- -}` コメント・型とコンストラクタ、R は `<-` などの代入と`~`・`data.frame` / `sprintf` / `ggplot` などの組み込み、Zig は `@import` のような組み込み・`0b1010_0101` まで塗ります。いずれも `highlight.js` 側なので **exe の再ビルドは不要**です
 - **Ruby と Makefile の強調を修正**。Ruby の名前解決 `Demo::Runner` で右の `:` だけがシンボル扱いになっていたのと、Makefile の `PROG = md2html$(EXE)` で `2html` が数値に見えていた不具合を直しました（`::` は素通し、語の途中の数字は塗らない）

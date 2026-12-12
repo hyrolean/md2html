@@ -1,8 +1,8 @@
-# 構文強調表示のサンプル（30 言語）
+# 構文強調表示のサンプル（31 言語）
 
 フェンスに書ける言語名: `bat` / `sh` / `json` / `ini` / `python` / `powershell` /
 `typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` /
-`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `makefile`
+`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `sql` / `makefile`
 
 変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。
 同じ内容を HTML 側 (`highlight-demo.html`) で色付き表示しています。
@@ -672,6 +672,48 @@ Public Function CollectFiles(ByVal folderPath As String, _
 Failed:
     Err.Raise vbObjectError + 5, , Err.Description
 End Function
+```
+
+## SQL
+
+```sql
+-- 今月の成約を件数と金額で並べる（DB 非依存の素の SQL）
+# MySQL 風の行コメントも塗る
+/* ブロックコメント
+   は複数行またぐ */
+SET @report_month = '2026-12';
+
+WITH monthly AS (
+    SELECT o.id,
+           c."Customer Name"              AS customer,
+           date_trunc('month', o.made_at) AS month,
+           sum(o.amount)                  AS total,
+           COUNT(*)                       AS hits
+    FROM   orders AS o
+    JOIN   customers AS c ON c.id = o.customer_id
+    WHERE  o.made_at >= '2026-12-01'
+      AND  o.status <> 'cancelled'
+      AND  c.region IN ('kanto', 'kansai')
+      AND  o.customer_id = $1
+    GROUP  BY 1, 2, 3
+    HAVING sum(o.amount) > 10000
+)
+SELECT customer, month, total,
+       ROW_NUMBER() OVER (PARTITION BY month ORDER BY total DESC) AS rnk
+FROM   monthly
+WHERE  total IS NOT NULL
+  AND  hits >= :min_hits
+ORDER  BY month ASC, total DESC
+LIMIT  20 OFFSET 0;
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id       BIGSERIAL PRIMARY KEY,
+    note     VARCHAR(120)  NULL,
+    body     JSONB         DEFAULT '{}'::jsonb,
+    created  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE FUNCTION one() RETURNS int LANGUAGE sql AS $fn$ SELECT 1; $fn$;
 ```
 
 ## PL/SQL
