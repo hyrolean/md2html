@@ -40,6 +40,7 @@ DEFAULTS = {
     "view_only": False,     # 単一ペイン（md ビュアーのみ）。True でエディタ非表示・読み取り専用
     "highlight": True,      # コードの構文強調表示。OFF にするとプレビューと HTML 出力の両方から外れる
     "find_case": False,     # プレビュー内検索で大文字／小文字を区別する（a/A ボタン）
+    "find_all": False,      # 検索の全一致をまとめて強く涂るか（全ボタン）
 }
 
 
@@ -459,6 +460,9 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
 }                                            /* ON（区別する）は囲い＋下地。文字を青にしないのはコントラスト不足 */
 mark.mdfind { background: color-mix(in srgb, var(--blue) 30%, transparent); color: inherit; border-radius: 2px; }
 mark.mdfind.cur { background: var(--blue); color: #fff; }
+/* 全ボタン ON: 一致をみんな現在地と同じ強さで涂り、現在地だけは輪郭で示す */
+html.showall mark.mdfind { background: var(--blue); color: #fff; }
+html.showall mark.mdfind.cur { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 72%, transparent); }
 footer { display: flex; gap: 14px; align-items: center; padding: 4px 12px; font-size: 11.5px;
   color: var(--ink2); background: var(--paper); border-top: 1px solid var(--line); }
 footer b { color: var(--ink); font-weight: 600; }
@@ -467,7 +471,9 @@ footer b { color: var(--ink); font-weight: 600; }
 @media print {
   html, body { height: auto !important; overflow: visible !important; display: block; background: #fff; }
   header, footer, #editor, #splitter, #drop, #find { display: none !important; }
-  mark.mdfind, mark.mdfind.cur { background: transparent; color: inherit; }
+  mark.mdfind, mark.mdfind.cur, html.showall mark.mdfind, html.showall mark.mdfind.cur {
+    background: transparent; color: inherit; box-shadow: none;
+  }
   main.app { display: block; }
   #preview-wrap { flex: none !important; overflow: visible !important; min-width: 0; }
   #preview-wrap main { max-width: none; margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none; }
@@ -540,6 +546,7 @@ footer b { color: var(--ink); font-weight: 600; }
   <div id="preview-wrap"><main id="preview"></main>
     <div id="find">
       <button id="find-case" title="大文字／小文字を区別する">a/A</button>
+      <button id="find-all" title="全一致をまとめて強調表示">全</button>
       <input id="find-q" type="text" placeholder="検索" spellcheck="false">
       <span id="find-n"></span>
       <button id="find-prev" title="前へ（Shift+Enter / Shift+F3）">▲</button>
@@ -763,7 +770,7 @@ document.addEventListener('keydown', function (e) {
    対象はプレビュー本文だけ。構文強調の <span> を壊さないように、テキストノードを
    <mark class="mdfind"> に割る方式にしています（閉じる／打ち直すときは元に戻す）。
    エディタ側の検索は別の想定（ダイアログ）なので、ここでは触りません。 */
-var F = { hits: [], at: -1, cur: null, timer: null, cs: false };
+var F = { hits: [], at: -1, cur: null, timer: null, cs: false, all: false };
 function findOpen() { return $('find').classList.contains('on'); }
 function findInfo(t, none) {
   var n = $('find-n');
@@ -866,9 +873,20 @@ $('find-case').onclick = function () {                /* a/A: 区別の ON/OFF�
   queueSave('find_case', F.cs);                       /* 設定に保存 → 次回起動時も同じ状態 */
   findRun(true);
 };
-function applyFind() {                                /* 起動時：保存された a/A の状態を戻す */
+$('find-all').onclick = function () {                 /* 全: 涂りだけ変えるので再検索は不要 */
+  F.all = !F.all;
+  applyAll();
+  queueSave('find_all', F.all);                       /* 設定に保存 → 次回起動時も同じ状態 */
+};
+function applyAll() {                                 /* ボタンは a/A と同じ囲い＋下地、本文は html.showall */
+  $('find-all').classList.toggle('on', F.all);
+  document.documentElement.classList.toggle('showall', F.all);
+}
+function applyFind() {                                /* 起動時：保存された a/A・全 の状態を戻す */
   F.cs = !!S.settings.find_case;
+  F.all = !!S.settings.find_all;
   $('find-case').classList.toggle('on', F.cs);
+  applyAll();
 }
 
 /* ---- 右クリックのショートメニュー（テキスト操作） ----
