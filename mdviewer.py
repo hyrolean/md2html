@@ -452,7 +452,6 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
 #find button { border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
   border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer; font-family: inherit; }
 #find button:hover { border-color: var(--blue); }
-#find kbd { color: var(--ink2); font: 10px Consolas, monospace; }
 mark.mdfind { background: color-mix(in srgb, var(--blue) 30%, transparent); color: inherit; border-radius: 2px; }
 mark.mdfind.cur { background: var(--blue); color: #fff; }
 footer { display: flex; gap: 14px; align-items: center; padding: 4px 12px; font-size: 11.5px;
@@ -539,8 +538,7 @@ footer b { color: var(--ink); font-weight: 600; }
       <span id="find-n"></span>
       <button id="find-prev" title="前へ（Shift+Enter / Shift+F3）">▲</button>
       <button id="find-next" title="次へ（Enter / F3）">▼</button>
-      <button id="find-x" title="閉じる（Esc）">✕</button>
-      <kbd>Esc</kbd>
+      <button id="find-x" title="閉じる（Esc でも閉じられます）">✖</button>
     </div>
   </div>
 </main>
