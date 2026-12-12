@@ -246,7 +246,7 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name md2html-vi
                  csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
                  php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
                  plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
-                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / makefile(make, mk, mak)
+                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / makefile(make, mk, mak)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
    （描画のたびにこのファイルを読み直すので、アプリの**再起動は不要**）。
@@ -390,6 +390,9 @@ if (document.readyState === 'loading') {
 } else { hlWatch(); }
 /* ---- ここから追加言語（exe 内蔵の bat / sh / json / ini / powershell 以外）。      ----
        このファイルに有る物だけなので、追加・修正はビルド不要で即反映される。          ---- */
+
+
+
 
 
 

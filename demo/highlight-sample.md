@@ -1,8 +1,8 @@
-# 構文強調表示のサンプル（28 言語）
+# 構文強調表示のサンプル（30 言語）
 
 フェンスに書ける言語名: `bat` / `sh` / `json` / `ini` / `python` / `powershell` /
 `typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` /
-`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `makefile`
+`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `makefile`
 
 変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。
 同じ内容を HTML 側 (`highlight-demo.html`) で色付き表示しています。
@@ -923,6 +923,59 @@ pub fn main() !void {
     const bits: u8 = 0b1010_0101;
     std.debug.print("ok {d} {b}\n", .{ mask, bits });
 }
+```
+
+## Lisp
+
+```lisp
+;;; Markdown を数えるだけのサンプル（Common Lisp）
+#| ブロックコメントも塗る |#
+(defparameter *md-dir* "./docs" "対象フォルダ")
+
+(defun count-md (dir &optional (min-size 0) (verbose t))
+  "DIR 内の .md を数えて、verbose なら 1 行ずつ出す"
+  (let* ((files (remove-if-not #'(lambda (f) (md-file-p f))
+                               (directory dir)))
+         (total (length files)))
+    (dolist (f files)
+      (when verbose
+        (format t "~a~6d~%" f (1+ total))))
+    (values total #x2A #o17 #b1010 3/4 1.5e3 nil)))
+
+(defmacro with-dir ((d) &body body)
+  `(let ((*md-dir* ,d)) ,@body))
+```
+
+## FORTRAN
+
+```fortran
+! Markdown を数えるだけのサンプル（Fortran 95）
+module md_stats
+  implicit none
+  private
+
+  integer, parameter :: max_files = 1_000
+contains
+
+  function count_md(dir, min_size) result(n)
+    character(len=*), intent(in)  :: dir
+    integer, intent(in)           :: min_size
+    integer                       :: n, i
+    logical                       :: verbose = .true.
+    real(8), allocatable          :: buf(:)
+
+    n = 0
+    allocate(buf(max_files), stat=i)
+    do i = 1, min(max_files, 10)
+      if (mod(i, 2) == 0) cycle
+      n = n + i
+    end do
+
+    if (verbose) write(*, '(A,I0)') 'files = ', n
+    print *, 1.0d0, 2.5e-3, 3_dp
+    deallocate(buf)
+  end function count_md
+end module md_stats
 ```
 
 ## Makefile

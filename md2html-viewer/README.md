@@ -142,6 +142,8 @@ md2html-viewer.exe D:\notes\hogehoge.md
 | `haskell` | `LANGUAGE` pragma（`{-# … #-}`）・コメント（`--` / `{-- … -}`）・型とコンストラクタ（`IO` / `Maybe` / `Ok` など）・キーワード（`module` / `where` / `do` / `case` …）・組み込み関数（`mapM_` / `putStrLn` / `filter` など）・文字列・char |
 | `r` | コメント（`#`）・代入（`<-` / `<<-` / `->`）・式演算子 `~`・キーワードと定数（`function` / `for` / `next` / `TRUE` / `NA_integer_` …）・組み込み（`data.frame` / `sprintf` / `ggplot` / `list.files` …）・数値（`0L` / `3.5e3`） |
 | `zig` | コメント（`//`）・`@import` のような組み込み・型（`u8` / `usize` / `void` など）・キーワード（`const` / `fn` / `struct` / `defer` / `orelse` …）・文字列と char・数値（`0xFF_FF` / `0b1010_0101`） |
+| `lisp` | コメント（`;` と `#\| … \|#`）・文字列・char（`#\Newline`）・special variable（`*md-dir*`）・`t` / `nil`・lambda list（`&optional` / `&body`）・special operator（`defun` / `let*` / `dolist` …）・組み込み（`remove-if-not` / `format` / `values` …）・基数付き数値（`#x2A` / `#o17` / `#b1010` / `3/4`） |
+| `fortran` | コメント（`!`）・プリプロセッサ・文字列・論理定数と演算子（`.true.` / `.and.` …）・型と属性（`integer` / `character` / `intent(in)` / `allocatable` …）・組み込み（`matmul` / `mod` / `allocated` …）・数値（`1_000` / `1.0d0` / `2.5e-3` / `3_dp`）。**大文字小文字は区別しません**（`PROGRAM` でも塗れます） |
 | `makefile` | コメント（`#`）・指示文（`ifeq` / `include` など）・変数の代入と参照（`$(CC)` / `$@` / `$^`）・ターゲット（`.PHONY` など）・文字列。実行行（Tab 始まり）の中のシェルコマンドは塗りません |
 
 `powershell` は **`ps1` / `pwsh` と書いても同じ**結果になります。
@@ -151,7 +153,7 @@ md2html-viewer.exe D:\notes\hogehoge.md
 `vb` は **`vba` / `vbscript` / `vbs` / `vbnet` / `basic`**、`plsql` は **`sql` / `pls` / `oracle`** と書いても同じです（VBA と VBScript は同じ規則、`sql` は PL/SQL 込みの語彙です）。
 `c` は **`h`**、`cpp` は **`c++` / `cc` / `cxx` / `hpp` / `hh`** と書いても同じです。
 `xml` は **`html` / `htm` / `xhtml` / `svg`** と書いても同じです（HTML と XML は同じ規則です）。
-`rust` は **`rs`**、`kotlin` は **`kt`**、`haskell` は **`hs`**、`r` は **`rscript`** / **`R`**（大文字のフェンスでも塗れます）、`makefile` は **`make` / `mk` / `mak`** と書いても同じです。
+`rust` は **`rs`**、`kotlin` は **`kt`**、`haskell` は **`hs`**、`r` は **`rscript`** / **`R`**（大文字のフェンスでも塗れます）、`lisp` は **`cl`** / **`elisp`**、`fortran` は **`f90`** / **`f95`** / **`for`**、`makefile` は **`make` / `mk` / `mak`** と書いても同じです。
 
 > **注意**: 上の表のうち 19 言語は **exe と同じフォルダの `highlight.js`** に入っています。
 > `highlight.js` を削除すると、内蔵の 5 言語（`bat` / `sh` / `json` / `ini` / `powershell`）だけになります。
@@ -250,6 +252,7 @@ build_md2html-viewer.bat
 - **コードブロックのコピーボタン**を追加。コードの上にマウスを載せると右上に **⧉ コピー** が出ます（クリックで中身がクリップボードへ。キーボードでも `Tab` で辿れます）。印刷時には出ません
 - **python と sh の不要な強調を修正**。`os.path.join` の `in`、`with` などに単語の途中が巻き込まれることはありませんでした。sh の `[[ ]]` も塗らなくしました
 - **Kotlin の構文強調表示**に対応（`kotlin` / `kt`）。KDoc・`@アノテーション`・型名・`fun` / `val` / `data class` / `when` などのキーワード・補間文字列（`${…}`）と raw 文字列・char・`Task::name` のような関数参照・`1_000_000L` / `1.5f` まで塗ります。これも `highlight.js` 側の追加なので **exe の再ビルドは不要**です
+- **Lisp / FORTRAN の構文強調表示**に対応（`lisp` / `cl` / `elisp`、`fortran` / `f90` / `f95` / `for`）。Lisp は `#| … |#` コメント・`#\Newline`・`*md-dir*`・`&optional`・`#x2A` `3/4` まで、FORTRAN は `.true.` / `.and.`・`allocate` / `intent(in)`・`1_000` / `1.0d0` / `3_dp` まで、大文字で書いても塗ります。いずれも `highlight.js` 側なので **exe の再ビルドは不要**です
 - **Haskell / R / Zig の構文強調表示**に対応（`haskell` / `hs`、`r` / `rscript` / `R`、`zig`）。Haskell は `{-# LANGUAGE … #-}` と `{-- -}` コメント・型とコンストラクタ、R は `<-` などの代入と`~`・`data.frame` / `sprintf` / `ggplot` などの組み込み、Zig は `@import` のような組み込み・`0b1010_0101` まで塗ります。いずれも `highlight.js` 側なので **exe の再ビルドは不要**です
 - **Ruby と Makefile の強調を修正**。Ruby の名前解決 `Demo::Runner` で右の `:` だけがシンボル扱いになっていたのと、Makefile の `PROG = md2html$(EXE)` で `2html` が数値に見えていた不具合を直しました（`::` は素通し、語の途中の数字は塗らない）
 - **検索と置換**（`Ctrl` + `F` / `Ctrl` + `H`）を追加予定

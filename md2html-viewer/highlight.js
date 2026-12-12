@@ -5,7 +5,7 @@
                  csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
                  php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
                  plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
-                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / makefile(make, mk, mak)
+                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / makefile(make, mk, mak)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
    （描画のたびにこのファイルを読み直すので、アプリの**再起動は不要**）。
@@ -462,6 +462,38 @@ HL_RULES.zig = [
   ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
 ];
 
+
+/* Lisp：ブロックコメント（#| |#）・行コメント（;）→ 文字列・char（#\a）→ earmark（*dir*）→
+   定数 t / nil → &option 系 → special operator → 組み込み関数 → 基数付き数値（#x #o #b と比 3/4）→
+   素の記号。`#'` や `,` `,@` は接頭記号なので規則の外（そのまま素通し）。 */
+HL_RULES.lisp = [
+  ['c', /^#\|[\s\S]*?\|#|^#;|^;+[^\n]*/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^#\\[A-Za-z][A-Za-z0-9_-]*|^#\\\S/],
+  ['v', /^\*[A-Za-z][A-Za-z0-9_.-]*\*/],
+  ['k', /^(?:t|nil)(?![A-Za-z0-9_:.-])/],
+  ['k', /^&[A-Za-z][A-Za-z0-9_-]*/],
+  ['k', /^(?:defun|defmacro|defparameter|defvar|defconstant|defgeneric|defmethod|defclass|deftype|defstruct|define-condition|define-modify-macro|define-setf-expander|defsetf|defpackage|in-package|intern|unintern|import|export|shadow|defcustom|defgroup|defface|define-minor-mode|define-derived-mode|define-skeleton|autoload|interactive|let\*?|flet|labels|macrolet|symbol-macrolet|lambda|if|when|unless|cond|case|dotimes|dolist|loop|return-from|return|block|tagbody|go|catch|throw|unwind-protect|progn|the|declare|psetq|setq|multiple-value-bind|multiple-value-call|inline|special|ftype)(?![A-Za-z0-9_-])/],
+  ['v', /^(?:car|cdr|cons|consp|null|list|listp|append|nconc|nth|first|second|third|rest|last|butlast|length|reverse|sort|merge|remove-if-not|remove-if|remove-duplicates|remove|member|assq|assoc|elt|make-list|make-string|make-array|vector|vectorp|string|stringp|string=|string<|numberp|integerp|floatp|symbolp|atom|keywordp|plusp|minusp|zerop|evenp|oddp|identity|complement|not|and|or|mapcar|mapc|maplist|reduce|position-if|position|count|substitute|union|intersection|set-difference|hash-table-p|gethash|puthash|remhash|princ|prin1-to-string|prin1|write-line|write-to-string|write|terpri|format|read-char|read-line|read-from-string|read|eval|apply|funcall|directory|delete-file|file-exists-p|expand-file-name|namestring|concat|concatn|string-append|substring|subseq|fill|pushnew|push|pop|incf|decf|rotatef|gensym|symbol-name|symbol-value|symbol-function|boundp|fboundp|type-of|ignore-errors|handler-case|handler-bind|values|error|warn)(?![A-Za-z0-9_-])/],
+  ['v', /^(?:[+*-]|[=<>]|\/)(?=[\s(])/],
+  ['v', /^1[+-](?=[\s(])/],
+  ['n', /^(?:#[xXbBoO][0-9a-fA-F]+|[-+]?\d+\/\d+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eEdDfF][+-]?\d+)?)(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_.:<>?!+*=-]*/]
+];
+
+/* Fortran（自由形式・大文字小文字は区別しないので規則に i を付ける）：
+   コメント → プリプロセッサ → 文字列（'' と ""）→ 論理演算子（.true. / .and. …）→
+   組み込み関数 → 型とキーワード → 数値（1.0d0 / 1_000 / 1.0_dp）→ 素の名前。 */
+HL_RULES.fortran = [
+  ['c', /^![^\n]*/],
+  ['k', /^#[A-Za-z_][A-Za-z0-9_]*/],
+  ['s', /^'(?:[^'\n]|'')*'|^"(?:[^"\n]|"")*"/],
+  ['k', /^\.(?:true|false|and|or|not|eqv|neqv|eq|ne|lt|le|gt|ge)\./i],
+  ['v', /^(?:abs|aint|anint|ceiling|floor|mod|modulo|sign|exp|log|log10|sqrt|sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|max|min|maxloc|minloc|maxval|minval|sum|product|dot_product|matmul|transpose|reshape|spread|pack|unpack|merge|size|shape|lbound|ubound|len|len_trim|trim|adjustl|adjustr|index|scan|verify|repeat|ichar|char|transfer|move_alloc|allocated|associated|present|kind|selected_int_kind|selected_real_kind|random_number|random_seed|system_clock|cpu_time|date_and_time|command_argument_count|ishft|iand|ior|ieor|btest|count|any|all)\b/i],
+  ['k', /^(?:program|subroutine|function|module|submodule|procedure|interface|abstract|extends|type|end|use|only|import|implicit|none|private|public|protected|integer|real|double\s+precision|complex|character|logical|class|dimension|intent|inout|allocatable|pointer|target|optional|value|parameter|save|result|contains|recursive|pure|impure|elemental|if|then|else|elseif|endif|do|while|cycle|exit|return|stop|select|case|default|where|forall|associate|block|critical|allocate|deallocate|nullify|write|print|read|open|close|inquire|format|call|namelist|equivalence|common|data|entry|external|intrinsic|sequence|pass|deferred|final|generic|operator|assignment|bind|len|kind|goto|continue)\b/i],
+  ['n', /^(?:\d[\d_]*(?:\.\d[\d_]*)?(?:[dDeE][+-]?\d+)?(?:_[A-Za-z][A-Za-z0-9_]*)?|\.\d[\d_]*(?:[dDeE][+-]?\d+)?)(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
 /* Makefile：コメント → 指示文 → 変数（代入名と参照）→ ターゲット → 文字列 → 数値。
    ターゲット行は「コロンの前に空白が有らない」ものだけ（`echo a: b` を誤爆させない）。
    実行行（Tab 始まり）の中のシェルコマンドは塗らない。 */
@@ -489,6 +521,13 @@ HL_RULES.kt = HL_RULES.kotlin;
 HL_RULES.hs = HL_RULES.haskell;
 HL_RULES.rscript = HL_RULES.r;
 HL_RULES.R = HL_RULES.r;
+HL_RULES.cl = HL_RULES.lisp;
+HL_RULES.elisp = HL_RULES.lisp;
+HL_RULES.lsp = HL_RULES.lisp;
+HL_RULES.f90 = HL_RULES.fortran;
+HL_RULES.f95 = HL_RULES.fortran;
+HL_RULES.f03 = HL_RULES.fortran;
+HL_RULES['for'] = HL_RULES.fortran;
 HL_RULES.make = HL_RULES.makefile;
 HL_RULES.mk = HL_RULES.makefile;
 HL_RULES.mak = HL_RULES.makefile;
