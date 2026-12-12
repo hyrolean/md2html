@@ -1,11 +1,13 @@
-# 構文強調表示のサンプル（bat / sh / json / ini / python / powershell / c / cpp）
+# 構文強調表示のサンプル（24 言語）
 
-`language-bat` / `language-sh` / `language-json` / `language-ini` / `language-python` /
-`language-powershell` / `language-c` / `language-cpp`
-の class だけを吐くようになっていたので、
-軽量なハイライトを後から差し込めるか試すための実演です。
+フェンスに書ける言語名: `bat` / `sh` / `json` / `ini` / `python` / `powershell` /
+`typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` /
+`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `makefile`
+
+変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。
 同じ内容を HTML 側 (`highlight-demo.html`) で色付き表示しています。
-（`c` / `cpp` は exe 内蔵ではなく、同梱の `md2html-viewer\highlight.js` 側の追加です）
+（exe 内蔵は `bat` / `sh` / `json` / `ini` / `powershell` の 5 つだけ。それ以外は同梱の
+`md2html-viewer\highlight.js` 側に入っていて、そのファイルを書き換えれば再ビルド不要で増やせます）
 
 ## バッチファイル
 
@@ -241,5 +243,589 @@ def collect(root, ext=".md"):
 if __name__ == "__main__":
     files = collect(sys.argv[1] if len(sys.argv) > 1 else ".")
     print(None, True, 1.25e3, len(files))
+```
+
+## TypeScript
+
+```typescript
+// 型注釈・interface / type / enum・ジェネリクス・async/await の確認用
+import { readFile, writeFile } from "fs/promises";
+
+type Mode = "dark" | "light" | "auto";
+
+interface Config {
+  theme: Mode;
+  font: number;
+  paths: string[];
+  syncScroll?: boolean;
+}
+
+const DEFAULTS: Readonly<Config> = {
+  theme: "auto",
+  font: 16,
+  paths: ["docs", "notes"],
+};
+
+enum ExitCode {
+  Ok = 0,
+  NotFound = 4,
+}
+
+class Converter {
+  private readonly cache = new Map<string, string>();
+
+  constructor(private base: string) {}
+
+  async run(files: string[]): Promise<number> {
+    for (const f of files) {
+      const text = await readFile(`${this.base}/${f}`, "utf8");
+      this.cache.set(f, text.replace(/\.md$/, ".html"));
+      console.log(`convert ${f} (${text.length} chars)`);
+    }
+    return ExitCode.Ok;
+  }
+}
+
+function pick<K extends keyof Config>(cfg: Config, key: K): Config[K] {
+  return cfg[key];
+}
+
+async function main(): Promise<void> {
+  const cfg: Config = { ...DEFAULTS, theme: pick(DEFAULTS, "theme") };
+  const code = await new Converter("/srv").run(cfg.paths);
+  if (code !== ExitCode.Ok) throw new Error(`exit ${code} / 0x10 / 1_000`);
+  await writeFile("out.json", JSON.stringify({ size: 1.25e3, n: 42n }));
+}
+
+main();
+```
+
+## JavaScript
+
+```javascript
+// 組み込み・テンプレートリテラル・BigInt / 16 進の確認用
+import fs from "node:fs";
+
+const DEFAULTS = { theme: "auto", font: 16, paths: ["docs", "notes"] };
+
+class Reader {
+  constructor(base) {
+    this.base = base;
+    this.cache = new Map();
+  }
+
+  async readAll(files) {
+    for (const f of files) {
+      const text = fs.readFileSync(`${this.base}/${f}`, "utf8");
+      this.cache.set(f, text);
+      console.log(`read ${f} (${text.length} chars)`);
+    }
+    return this.cache.size;
+  }
+}
+
+function pick(obj, key) {
+  return obj[key];
+}
+
+(async () => {
+  const n = await new Reader("/srv").readAll(DEFAULTS.paths);
+  const limit = 0xff_10, ratio = 1.5e3, big = 9007199254740991n;
+  if (n === 0) throw new Error("empty");
+  console.log(JSON.stringify({ n, limit, ratio, theme: pick(DEFAULTS, "theme") }));
+})();
+```
+
+## Java
+
+```java
+// 型名・アノテーション・列挙・数値表記の確認用
+package com.example.demo;
+
+import java.util.*;
+import java.io.IOException;
+
+public final class Runner implements Runnable {
+    private static final String NAME = "demo";
+    private final List<String> items = new ArrayList<>();
+
+    public Runner(String... init) {
+        Collections.addAll(items, init);
+    }
+
+    @Override
+    public void run() {
+        for (String s : items) {
+            if (s == null || s.isEmpty()) {
+                continue;
+            }
+            System.out.println(String.format("%s=%d", NAME, s.length()));
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        Map<String, Integer> scores = new HashMap<>();
+        scores.put("taro", 120);
+        scores.put("hanako", 300);
+
+        long mask = 0xFF_FF_l;
+        double ratio = 1_000.5e-2;
+        int count = scores.values().stream().mapToInt(Integer::intValue).sum();
+
+        new Runner(args).run();
+        System.out.printf("count=%d mask=%x ratio=%.2f%n", count, mask, ratio);
+    }
+}
+```
+
+## C#
+
+```csharp
+// 型・補間文字列・async / await・数値表記の確認用
+using System.Text;
+
+namespace Demo
+{
+    public sealed class Runner : IRunnable
+    {
+        private const string Name = "demo";
+        private readonly List<int> _items = new List<int>();
+
+        public Runner(params int[] init) => _items.AddRange(init);
+
+        public async Task<int> RunAsync(string[] args)
+        {
+            foreach (var a in args)
+            {
+                Console.WriteLine($"len={a.Length} of {a}");
+            }
+            await Task.Delay(50);
+            return _items.Sum();
+        }
+    }
+}
+
+long mask = 0xFF_FF;
+decimal ratio = 1_000.5m;
+```
+
+## Pascal
+
+```pascal
+{ ブロックコメント }
+(* もう一つ *)
+unit Demo;
+
+interface
+
+uses SysUtils, Classes;
+
+type
+  TPlayer = class(TObject)
+  private
+    FName: string;
+    FScore: Integer;
+  public
+    constructor Create(const AName: string; AScore: Integer);
+    function Summary: string; override;
+  end;
+
+implementation
+
+constructor TPlayer.Create(const AName: string; AScore: Integer);
+begin
+  FName := AName;   // 代入は :=
+  FScore := AScore;
+end;
+
+function TPlayer.Summary: string;
+begin
+  Result := Format('%s: %d', [FName, FScore]);
+end;
+
+procedure ShowAll(const L: TList);
+var
+  i: Integer;
+begin
+  for i := 0 to L.Count - 1 do
+    if i mod 2 = 0 then
+      WriteLn(TPlayer(L[i]).Summary);
+end;
+
+end.
+```
+
+## Go
+
+```go
+// パッケージ・構造体・ゴルーチン・型名の確認用
+package main
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+)
+
+type Config struct {
+	Theme string
+	Font  int
+	Paths []string
+}
+
+func Run(cfg *Config) (int, error) {
+	var mu sync.Mutex
+	count := 0
+	for i, p := range cfg.Paths {
+		if strings.TrimSpace(p) == "" {
+			continue
+		}
+		go func(i int, path string) {
+			mu.Lock()
+			defer mu.Unlock()
+			count++
+			fmt.Printf("%d: %s\n", i, path)
+		}(i, p)
+	}
+	if count == 0 {
+		return 0, fmt.Errorf("no paths")
+	}
+	return count, nil
+}
+
+const mask = 0xFF_FF
+```
+
+## Ruby
+
+```ruby
+# シンボル・補間文字列・例外処理の確認用
+require "json"
+
+module Demo
+  class Runner
+    attr_reader :name
+
+    def initialize(name, items = [])
+      @name  = name
+      @items = items
+    end
+
+    def run(limit: 10)
+      @items.each_with_index do |item, i|
+        next if item.nil? || item.empty?
+
+        puts "#{@name}: #{item} (#{i})"
+        break if i >= limit
+      end
+    rescue StandardError => e
+      warn "failed: #{e}"
+      raise
+    end
+  end
+end
+
+runner = Demo::Runner.new("demo", %w[a b c])
+puts({ ok: true, name: runner.name }.to_json)
+```
+
+## Perl
+
+```perl
+#!/usr/bin/env perl
+# $ / @ / % 変数とファイル処理の確認用
+use strict;
+use warnings;
+
+sub collect {
+    my ($dir, $ext) = @_;
+    my @files;
+
+    opendir(my $dh, $dir) or die "cannot open $dir: $!";
+    foreach my $name (sort readdir($dh)) {
+        next if $name =~ /^[.]/;
+        push @files, "$dir/$name" if $name =~ /\Q$ext\E$/;
+    }
+    closedir($dh);
+
+    return @files;
+}
+
+my %opts  = (font => 16, theme => "auto");
+my @list  = collect("./docs", ".md");
+my $count = scalar(@list);
+
+printf("done: %d files (font=%d)\n", $count, $opts{font});
+```
+
+## PHP
+
+```php
+<?php
+// 名前空間・型注釈・$ 変数・定数の確認用
+namespace App\Service;
+
+use RuntimeException;
+
+interface Converter
+{
+    public function run(array $files, bool $dry = false): int;
+}
+
+final class Runner implements Converter
+{
+    private const LIMIT = 0x10;
+
+    public function __construct(
+        private readonly string $base,
+    ) {}
+
+    public function run(array $files, bool $dry = false): int
+    {
+        $out = [];
+        foreach ($files as $i => $f) {
+            if ($f === null || $f === '') {
+                continue;
+            }
+            $out[] = sprintf('%s/%s (%d)', $this->base, $f, $i);
+            if (isset($out[$i]) && !$dry && $i < self::LIMIT) {
+                echo $out[$i], PHP_EOL;
+            }
+        }
+        return count($out);
+    }
+}
+
+try {
+    $n = (new Runner('/srv'))->run(['a.md', 'b.md']);
+} catch (RuntimeException $e) {
+    fwrite(STDERR, 'failed: ' . $e->getMessage() . "\n");
+    exit(1);
+}
+```
+
+## COBOL
+
+```cobol
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. MD2HTML.
+      *> 自由形のコメント（行頭の * だけではコメントにしません）
+       ENVIRONMENT DIVISION.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  WS-COUNT          PIC S9(9) COMP-5 VALUE 0.
+       01  WS-NAME           PIC X(32) VALUE SPACES.
+       01  WS-FILES.
+           05  WS-FILE       PIC X(64) OCCURS 10 TIMES.
+
+       PROCEDURE DIVISION.
+       MAIN-SECTION.
+           MOVE 0 TO WS-COUNT.
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 10
+               IF WS-FILE(WS-I) NOT = SPACES
+                   ADD 1 TO WS-COUNT
+               END-IF
+           END-PERFORM.
+
+           IF WS-COUNT > 0
+               DISPLAY "count=" WS-COUNT
+           ELSE
+               DISPLAY "empty"
+           END-IF.
+
+           MOVE FUNCTION LENGTH(FUNCTION TRIM(WS-NAME))
+             TO WS-COUNT.
+           GOBACK.
+```
+
+## Visual Basic（VBA / VBScript）
+
+```vb
+Option Explicit
+
+' モジュール変数と定数
+Private Const MAX_ITEMS As Long = 1000
+Private col As Collection
+
+' Excel マクロ風。' の後ろは全部コメント、REM でも同じ
+Public Function CollectFiles(ByVal folderPath As String, _
+                             Optional ext As String = ".md") As Collection
+    Dim fso As Object, f As Object
+    Dim result As New Collection
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+
+    For Each f In fso.GetFolder(folderPath).Files
+        If Right(f.Name, Len(ext)) = ext Then
+            result.Add f.Path
+        ElseIf f.Name = "skip.txt" Then
+            Debug.Print "skip: " & f.Path
+        End If
+    Next f
+
+    On Error GoTo Failed
+    MsgBox "取得 " & result.Count & " 件 (" & Format(Now, "yyyy/mm/dd hh:nn") & ")", _
+           vbInformation, "md2html"
+
+    Set CollectFiles = result
+    Exit Function
+Failed:
+    Err.Raise vbObjectError + 5, , Err.Description
+End Function
+```
+
+## PL/SQL
+
+```plsql
+-- Oracle パッケージ本体。-- から行末まで、/* */ は範囲コメント
+CREATE OR REPLACE PACKAGE BODY demo AS
+
+  g_limit  CONSTANT PLS_INTEGER := 100;
+  TYPE t_names IS TABLE OF VARCHAR2(64) INDEX BY PLS_INTEGER;
+
+  FUNCTION run(p_dir IN  VARCHAR2,
+               p_out OUT VARCHAR2) RETURN NUMBER IS
+    v_count NUMBER := 0;
+    CURSOR c_files IS
+      SELECT path FROM docs WHERE dir = p_dir ORDER BY path;
+  BEGIN
+    FOR rec IN c_files LOOP
+      IF rec.path IS NULL THEN
+        CONTINUE;
+      ELSIF LENGTH(rec.path) > g_limit THEN
+        RAISE_APPLICATION_ERROR(-20001, 'it''s too long: ' || rec.path);
+      ELSE
+        v_count := v_count + 1;
+        DBMS_OUTPUT.PUT_LINE('convert ' || rec.path || ' (' || v_count || ')');
+      END IF;
+    END LOOP;
+
+    UPDATE docs SET done = 1 WHERE dir = p_dir;
+    SELECT COUNT(*) INTO v_count FROM docs WHERE dir = p_dir;
+    COMMIT;
+
+    p_out := 'ok: ' || v_count;
+    RETURN v_count;
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+      ROLLBACK;
+      RETURN -1;
+    WHEN OTHERS THEN
+      ROLLBACK;
+      RAISE;
+  END run;
+
+END demo;
+```
+
+## XML
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- md2html-viewer の設定例。コメントも塗ります -->
+<!DOCTYPE config SYSTEM "config.dtd">
+<config version="2" lang="ja">
+  <theme mode="auto" follow-os="true" />
+  <folders>
+    <folder path="D:\notes" recursive="1" />
+    <folder path="N:\GitHub\md2html" recursive="0" />
+  </folders>
+  <note>角括弧は &lt; と &gt;、アンパサンドは &amp; のように実体で書きます</note>
+  <raw><![CDATA[ if (a < b && b < c) { emit(a); } ]]></raw>
+</config>
+```
+
+## HTML
+
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>md2html-viewer</title>
+</head>
+<body>
+  <!-- ナビゲーション -->
+  <nav class="bar" data-hl="on">
+    <a href="index.html" class="active">ホーム</a>
+    <a href='setup.html'>導入</a>
+  </nav>
+  <p>実体は &lt; &gt; &copy; のように拾います。</p>
+  <img src="logo.svg" alt="logo">
+</body>
+</html>
+```
+
+## Rust
+
+```rust
+use std::collections::HashMap;
+
+/// ドキュメント台帳
+#[derive(Debug, Clone)]
+pub struct Registry<'a> {
+    items: HashMap<&'a str, Entry>,
+    limit: usize,
+}
+
+impl<'a> Registry<'a> {
+    pub fn new(limit: usize) -> Self {
+        Self { items: HashMap::new(), limit }
+    }
+
+    // 1 件登録（埋まっていたら false を返す）
+    pub fn add(&mut self, key: &'a str, path: String) -> Result<bool, String> {
+        if self.items.len() >= self.limit {
+            return Err(format!("limit reached: {}", self.limit));
+        }
+        Ok(self.items.insert(key, Entry { path }).is_none())
+    }
+}
+
+fn main() {
+    let mut reg = Registry::new(3);
+    let readme = "README.md";
+    let raw = r"パターン \d+ はそのまま";
+    let mark = 'あ';
+    println!("[{:#06x} / {}] {}", 0xff_u32, 1_000usize, readme);
+    for (i, x) in [1u32, 2, 3].iter().enumerate() {
+        println!("{i}: {x}");
+    }
+}
+```
+
+## Makefile
+
+```makefile
+# 実行行は Tab 始まり。コメントは # で拾います
+CC      := gcc
+CFLAGS  := -Wall -Wextra -O2
+PREFIX  ?= /usr/local
+SRCS    := $(wildcard *.c)
+OBJS    := $(SRCS:.c=.o)
+PROG    = md2html$(EXE)
+
+.PHONY: all clean install
+
+all: $(PROG)
+
+$(PROG): $(OBJS)
+	$(CC) $(CFLAGS) -o $@ $^   # リンク
+
+.c.o:
+	$(CC) $(CFLAGS) -c $< -o $@
+
+install: all
+	mkdir -p $(DESTDIR)$(PREFIX)/bin
+	cp $(PROG) $(DESTDIR)$(PREFIX)/bin/$(PROG)
+
+clean:
+	rm -f $(OBJS) $(PROG)
+
+ifeq ($(OS),Windows_NT)
+EXE = .exe
+else
+EXE =
+endif
 ```
 

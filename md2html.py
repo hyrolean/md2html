@@ -166,12 +166,21 @@ pre code .k { color:#8fb4ff; font-weight:600; }
 pre code .v { color:#ffa99a; }
 pre code .s { color:#7fd8a6; }
 pre code .n { color:#e0b070; }
+/* コードブロックを触る（コピー用ボタン）: 通常は伏せて、マウスを載せたときだけ出す */
+pre { position: relative; }
+pre > .md-copy { position:absolute; top:6px; right:6px; z-index:2; padding:2px 9px;
+  font:12px/1.6 system-ui, sans-serif; color:inherit; background:rgba(127,127,127,.16);
+  border:1px solid rgba(127,127,127,.35); border-radius:6px; cursor:pointer;
+  opacity:0; transition:opacity .12s ease; }
+pre:hover > .md-copy, pre > .md-copy:focus { opacity:1; }
+pre > .md-copy:hover { background:rgba(127,127,127,.30); }
 @media print {
   pre code .c { color:#4d5a6b; }
   pre code .k { color:#133d9c; }
   pre code .v { color:#9c1f1f; }
   pre code .s { color:#0f5c34; }
   pre code .n { color:#6b3a00; }
+  pre > .md-copy { display:none; }
 }
 """
 
@@ -190,7 +199,9 @@ var HL_RULES = {
     ['s', /^"[^"]*"|^'[^']*'/],
     ['v', /^\$\{[^}]*\}|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
     ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
-    ['k', /^\[\[?|]]\?/]
+    // 素の識別子。これを最後に食わせないと、1 文字ずつ進んだ地点で
+    // main の末尾 "in" や done の途中がキーワードに化ける
+    ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
   ],
   json: [
     ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
@@ -205,16 +216,6 @@ var HL_RULES = {
     ['v', /^[A-Za-z0-9_.\-]+(?=\s*=)/],
     ['s', /^"[^"]*"|^'[^']*'/],
     ['n', /^-?\d+(?:\.\d+)?/]
-  ],
-  python: [
-    ['c', /^#[^\n]*/],
-    ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
-    ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
-    ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
-    ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
-    ['k', /^(?:True|False|None)\b/],
-    ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
-    ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
   ],
   powershell: [
     ['c', /^<#[\s\S]*?#>|^#[^\n]*/],
@@ -282,11 +283,55 @@ function hlClear(root) {
   }
 }
 function hlRefresh() {
-  if (hlEnabled()) { hlApply(document); } else { hlClear(document); }
+  if (hlEnabled()) { hlApply(document); hlCopyAdd(); } else { hlClear(document); hlCopyOff(); }
 }
+/* ---- コピー用ボタン（コードブロックにマウスを載せると浮かぶ） ----
+   強調表示の仕組みと同じスクリプトに入れているので、--no-highlight や
+   highlight.js を外したファイルではボタンも出ない（軽量なまま）。 */
+function hlCopyAdd() {
+  var pres = document.querySelectorAll('pre');
+  for (var i = 0; i < pres.length; i++) {
+    var p = pres[i];
+    if (p.querySelector(':scope > .md-copy')) continue;
+    var b = document.createElement('button');
+    b.className = 'md-copy';
+    b.type = 'button';
+    b.textContent = '⧉ コピー';
+    b.setAttribute('aria-label', 'このコードをコピー');
+    p.appendChild(b);
+  }
+}
+function hlCopyOff() {
+  var bs = document.querySelectorAll('pre > .md-copy');
+  for (var i = 0; i < bs.length; i++) { bs[i].parentNode.removeChild(bs[i]); }
+}
+function hlCopyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(null, function () { hlCopyFallback(t); });
+    return;
+  }
+  hlCopyFallback(t);
+}
+function hlCopyFallback(t) {
+  var ta = document.createElement('textarea');
+  ta.value = t;
+  ta.style.position = 'fixed'; ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (err) {}
+  document.body.removeChild(ta);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('button.md-copy') : null;
+  if (!b) return;
+  var code = b.parentNode.querySelector('code');
+  hlCopyText(code ? code.textContent : '');
+  b.textContent = 'コピーしました';
+  setTimeout(function () { b.textContent = '⧉ コピー'; }, 1200);
+});
 window.mdhl = {
-  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlApply(document); },
-  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlClear(document); }
+  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlRefresh(); },
+  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlRefresh(); }
 };
 function hlWatch() {
   hlRefresh();
@@ -300,6 +345,108 @@ if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', hlWatch);
 } else { hlWatch(); }
 """
+
+# ---------------------------------------------------------------------------
+# 出力 HTML 用の「使う言語だけ」の規則に絞る処理
+#   highlight.js は 20 言語分で 25 KB 近いので、そのまま全言語を HTML に埋めると
+#   コードが少し有るだけの文書まで重くなる。md 側で ```python 等に使われた言語名を
+#   数え上げ、その言語（と別名の参照先）に関係する規則塊だけを残す。
+#     ・内蔵（5 言語）を使うときは 5 言語分より大きくならない
+#     ・ハイライト OFF（--no-highlight / 🎨 強調 OFF）なら CSS+JS とも付けない
+#   ビューアのプレビューは、打ち込み中に新しい言語が増えるので**絞らない**（build_html 側）。
+# ---------------------------------------------------------------------------
+
+HL_OBJ_RE = re.compile(r"^  ([A-Za-z0-9_$]+): \[$")
+HL_SET_RE = re.compile(r"^HL_RULES(\.[A-Za-z0-9_$]+|\['[^']+'\]) = ")
+HL_NAME_RE = re.compile(r"HL_RULES(?:\.([A-Za-z0-9_$]+)|\['([^']+)'\])")
+
+
+def used_langs(md):
+    """Markdown のフェンスで使われている言語名（```python なら python）。
+
+    convert() とまったく同じ数え方にする（` の 3 個で開け閉め、info string の
+    先頭語だけを見る。それ以外の語はつけない）。"""
+    langs, opened = [], False
+    for raw in md.replace("\r\n", "\n").split("\n"):
+        s = raw.strip()
+        if not s.startswith("```"):
+            continue
+        if not opened:
+            opened = True
+            tail = s[3:].strip().split()
+            lang = re.sub(r"[^A-Za-z0-9_+#-]", "", tail[0]) if tail else ""
+            if lang and lang not in langs:
+                langs.append(lang)
+        else:
+            opened = False
+    return langs
+
+
+def _hl_units(js):
+    """JS を規則塊に割る。[(開始行, 終了行, 名前)]（行は 0 オリジン、終了行含む）。
+
+    規則の書き方は 3 通りあって、それぞれ閉じ方が違う:
+      ・内蔵の連想配列      `  bat: [` … `  ],`（最後だけ `  ]`）
+      ・代入                `HL_RULES.python = [` … `];`
+      ・別名・1 行          `HL_RULES.rb = HL_RULES.ruby;`（`cpp = c.concat([` … `]);` も）
+    """
+    lines = js.split("\n")
+    units, i, n = [], 0, len(lines)
+    while i < n:
+        obj = HL_OBJ_RE.match(lines[i])
+        st = None if obj else HL_SET_RE.match(lines[i])
+        m = obj or st
+        if not m:
+            i += 1
+            continue
+        name = (m.group(1) or "").strip(".[]'")
+        if lines[i].rstrip().endswith(";"):
+            units.append((i, i, name))
+            i += 1
+            continue
+        ends = ("],", "]") if obj else ("];", "]);")
+        j = i + 1
+        while j < n and lines[j].strip() not in ends:
+            j += 1
+        units.append((i, min(j, n - 1), name))
+        i = j + 1
+    return units
+
+
+def hl_prune(js, langs):
+    """js（内蔵 HL_JS や highlight.js）から、langs に必要な規則塊だけを残す。
+
+    別名は参照先を一緒に残す（```ts → HL_RULES.ts + HL_RULES.typescript）。
+    プレビューや実行部分（hlRun / mdhl / コピーボタン）は規則塊でないので常に残る。"""
+    lines = js.split("\n")
+    units = _hl_units(js)
+    wanted = set(langs)
+    grow = True
+    while grow:                              # ts → typescript のように参照を辿る
+        grow = False
+        for a, b, name in units:
+            if name in wanted:
+                for g in HL_NAME_RE.finditer("\n".join(lines[a:b + 1])):
+                    ref = g.group(1) or g.group(2)
+                    if ref not in wanted:
+                        wanted.add(ref)
+                        grow = True
+    drop = set()
+    for a, b, name in units:
+        if name in wanted:
+            continue
+        drop.update(range(a, b + 1))
+        k = a - 1                        # 規則の直上に付いた説明コメントも道連れに
+        if k >= 0 and lines[k].strip().endswith("*/"):
+            while k >= 0:                # /* … */ の 1 行以上の塊
+                drop.add(k)
+                if lines[k].lstrip().startswith("/*"):
+                    break
+                k -= 1
+        while k >= 0 and lines[k].lstrip().startswith("//"):
+            drop.add(k)
+            k -= 1
+    return "\n".join(l for i, l in enumerate(lines) if i not in drop)
 
 PAGE = ('<!DOCTYPE html>\n<html lang="%(lang)s"%(hl_attr)s>\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -436,7 +583,12 @@ def main(argv=None):
     p.add_argument("--fragment", action="store_true",
                    help="<html> の外枠を付けず、本文だけ出力する")
     p.add_argument("--no-highlight", action="store_true",
-                   help="コードの構文強調表示（CSS+JS 约 3 KB）を付けしない。HTML が小さくなる")
+                   help="コードの構文強調表示（CSS+JS）を付けない。HTML が小さくなる")
+    p.add_argument("--hl-js", metavar="PATH",
+                   help="内蔵の強調表示スクリプト（bat / sh / json / ini / powershell）の代わりに"
+                        "読み込む JS ファイル（md2html-viewer\\highlight.js など。他の言語も塗れる）")
+    p.add_argument("--hl-full", action="store_true",
+                   help="強調表示の規則を全言語ぶん埋め込む（既定は .md で使っている言語だけ）")
     a = p.parse_args(argv)
 
     text = sys.stdin.read() if a.src == "-" else open(a.src, encoding="utf-8").read()
@@ -459,8 +611,16 @@ def main(argv=None):
         result = body
     else:
         # 強調表示:既定 ON。--no-highlight で CSS+JS を丸ごと外すと HTML が軽くなる。
+        # --hl-js を付けた場合は、内蔵（5 言語）の代わりにそのファイル（言語を増やせる highlight.js）を埋め込む。
+        # 既定では、この .md で実際に使っている言語の規則だけを残して軽くする（--hl-full で全言語）。
         hl_css = "" if a.no_highlight else HL_CSS
-        hl_js = "" if a.no_highlight else "<script>\n%s\n</script>\n" % HL_JS
+        if a.no_highlight:
+            hl_js = ""
+        else:
+            rules = open(a.hl_js, encoding="utf-8").read() if a.hl_js else HL_JS
+            if not a.hl_full:
+                rules = hl_prune(rules, used_langs(text))
+            hl_js = "<script>\n%s\n</script>\n" % rules
         result = PAGE % {"lang": a.lang, "title": html.escape(title), "css": css,
                          "theme_head": theme_head, "theme_btn": theme_btn, "body": body,
                          "hl_attr": "", "hl_css": hl_css, "hl_js": hl_js}

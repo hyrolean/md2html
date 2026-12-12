@@ -120,12 +120,21 @@ pre code .k { color:#8fb4ff; font-weight:600; }
 pre code .v { color:#ffa99a; }
 pre code .s { color:#7fd8a6; }
 pre code .n { color:#e0b070; }
+/* コードブロックを触る（コピー用ボタン）: 通常は伏せて、マウスを載せたときだけ出す */
+pre { position: relative; }
+pre > .md-copy { position:absolute; top:6px; right:6px; z-index:2; padding:2px 9px;
+  font:12px/1.6 system-ui, sans-serif; color:inherit; background:rgba(127,127,127,.16);
+  border:1px solid rgba(127,127,127,.35); border-radius:6px; cursor:pointer;
+  opacity:0; transition:opacity .12s ease; }
+pre:hover > .md-copy, pre > .md-copy:focus { opacity:1; }
+pre > .md-copy:hover { background:rgba(127,127,127,.30); }
 @media print {
   pre code .c { color:#4d5a6b; }
   pre code .k { color:#133d9c; }
   pre code .v { color:#9c1f1f; }
   pre code .s { color:#0f5c34; }
   pre code .n { color:#6b3a00; }
+  pre > .md-copy { display:none; }
 }
 </style>
 </head>
@@ -230,47 +239,29 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name md2html-vi
 <p>実行時に外側の <code>md2html.py</code> を探しには行きません。</p>
 </main>
 <script>
+/* md2html-viewer / md2html の構文強調表示
+    exe 内蔵（md2html.py）: bat / sh / json / ini / powershell（別名 ps1, pwsh）
+    このファイル側（= exe を再ビルド不要で編集できる）:
+                 python / typescript(ts, tsx) / javascript(js, jsx) / java /
+                 csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
+                 php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
+                 plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
+                 xml(html, htm, xhtml, svg) / rust(rs) / makefile(make, mk, mak)
+   ------------------------------------------------------------
+   このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
+   （読み込みはアプリの**起動時**。反映には起動し直しが必要）。
 
+   決まり:
+     ・HL_RULES のキー名 = Markdown のフェンスの言語名（```json なら json）
+     ・各要素は [クラス, 正規表現]。残りの文字列の**先頭から**順に当たり、
+       最初に当たったものを <span class="クラス"> で包みます。
+     ・クラスは CSS 側（highlight.css、なければ内蔵）で色を決めます。
+       .c コメント / .k 命令・キーワード / .v 変数・デコレータ / .s 文字列 / .n 数値
+     ・on / off は <html data-hl> で決まり、window.mdhl.on() / off() で切り替えられます。
+       （ビューアの 🎨 強調 ボタンがこれを叩きます）
+     ・HTML を直接触らず、textContent を自分でエスケープして <span> に組み直しています。
+        */
 var HL_RULES = {
-  bat: [
-    ['c', /^(?:rem\b|::)[^\n]*/i],
-    ['s', /^"[^"]*"/],
-    ['v', /^%[^%\s]*%|^![A-Za-z_][A-Za-z0-9_]*!|^~[~dp][A-Za-z0-9]?(?::[tadx]=)?[^%\s]*%?/],
-    ['k', /^@(?:echo|setlocal|endlocal|exit|call|goto|if|for|set|title|pushd|popd)\b/i],
-    ['k', /^\.bat\b|^\.cmd\b/i],
-    ['n', /^\/[A-Za-z]\b/]
-  ],
-  sh: [
-    ['c', /^#[^\n]*/],
-    ['s', /^"[^"]*"|^'[^']*'/],
-    ['v', /^\$\{[^}]*\}|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
-    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
-    ['k', /^\[\[?|]]\?/]
-  ],
-  json: [
-    ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
-    ['k', /^"[^"]*"(?=\s*:)/],
-    ['s', /^"[^"]*"/],
-    ['v', /^(?:true|false|null)\b/],
-    ['n', /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/]
-  ],
-  ini: [
-    ['c', /^[;#][^\n]*/],
-    ['k', /^\[[^\]\n]*\]/],
-    ['v', /^[A-Za-z0-9_.\-]+(?=\s*=)/],
-    ['s', /^"[^"]*"|^'[^']*'/],
-    ['n', /^-?\d+(?:\.\d+)?/]
-  ],
-  python: [
-    ['c', /^#[^\n]*/],
-    ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
-    ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
-    ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
-    ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
-    ['k', /^(?:True|False|None)\b/],
-    ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
-    ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
-  ],
   powershell: [
     ['c', /^<#[\s\S]*?#>|^#[^\n]*/],
     ['s', /^'[^']*'|^"(?:[^"`]|`[\s\S])*"/],
@@ -286,9 +277,6 @@ var HL_RULES = {
     ['p', /^[A-Za-z_][A-Za-z0-9_.\-\\]*/]
   ]
 };
-// フェンスに書かれやすい別名
-HL_RULES.ps1 = HL_RULES.powershell;
-HL_RULES.pwsh = HL_RULES.powershell;
 function hlEsc(t) {
   return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -337,11 +325,55 @@ function hlClear(root) {
   }
 }
 function hlRefresh() {
-  if (hlEnabled()) { hlApply(document); } else { hlClear(document); }
+  if (hlEnabled()) { hlApply(document); hlCopyAdd(); } else { hlClear(document); hlCopyOff(); }
 }
+/* ---- コピー用ボタン（コードブロックにマウスを載せると浮かぶ） ----
+   強調表示の仕組みと同じスクリプトに入れているので、--no-highlight や
+   highlight.js を外したファイルではボタンも出ない（軽量なまま）。 */
+function hlCopyAdd() {
+  var pres = document.querySelectorAll('pre');
+  for (var i = 0; i < pres.length; i++) {
+    var p = pres[i];
+    if (p.querySelector(':scope > .md-copy')) continue;
+    var b = document.createElement('button');
+    b.className = 'md-copy';
+    b.type = 'button';
+    b.textContent = '⧉ コピー';
+    b.setAttribute('aria-label', 'このコードをコピー');
+    p.appendChild(b);
+  }
+}
+function hlCopyOff() {
+  var bs = document.querySelectorAll('pre > .md-copy');
+  for (var i = 0; i < bs.length; i++) { bs[i].parentNode.removeChild(bs[i]); }
+}
+function hlCopyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(null, function () { hlCopyFallback(t); });
+    return;
+  }
+  hlCopyFallback(t);
+}
+function hlCopyFallback(t) {
+  var ta = document.createElement('textarea');
+  ta.value = t;
+  ta.style.position = 'fixed'; ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (err) {}
+  document.body.removeChild(ta);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('button.md-copy') : null;
+  if (!b) return;
+  var code = b.parentNode.querySelector('code');
+  hlCopyText(code ? code.textContent : '');
+  b.textContent = 'コピーしました';
+  setTimeout(function () { b.textContent = '⧉ コピー'; }, 1200);
+});
 window.mdhl = {
-  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlApply(document); },
-  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlClear(document); }
+  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlRefresh(); },
+  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlRefresh(); }
 };
 function hlWatch() {
   hlRefresh();
@@ -354,6 +386,27 @@ function hlWatch() {
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', hlWatch);
 } else { hlWatch(); }
+/* ---- ここから追加言語（exe 内蔵の bat / sh / json / ini / powershell 以外）。      ----
+       このファイルに有る物だけなので、追加・修正はビルド不要で即反映される。          ---- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 </script>
 </body>

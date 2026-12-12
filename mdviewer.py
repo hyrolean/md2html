@@ -21,7 +21,7 @@ from urllib.parse import quote, unquote, urlsplit
 import webview
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from md2html import CSS, HL_CSS, HL_JS, convert  # noqa: E402
+from md2html import CSS, HL_CSS, HL_JS, convert, hl_prune, used_langs  # noqa: E402
 
 APP_NAME = "md2html-viewer"
 APP_VERSION = "0.2.1"     # version_info.txt の FileVersion / ProductVersion と揃える
@@ -58,8 +58,12 @@ def settings_path():
 # 構文強調表示
 #   ・規則と CSS/JS の本体は md2html.py（HL_CSS / HL_JS）。ビューアと HTML 出力で
 #     二重管理にならないように、ここでは読むだけにしている。
+#     内蔵しているのは bat / sh / json / ini / powershell の 5 言語だけ。
 #   ・exe と同じフォルダに highlight.css / highlight.js を置くと、起動時にそれを読み
 #    に行って**上書き**します（再ビルド不要）。
+#     highlight.js は内蔵規則をまるごと置き換えるので、実配布の highlight.js には
+#     上の 5 言語 + python / typescript / javascript / java / csharp / pascal / go /
+#     ruby / perl / php / cobol / vb / plsql / c / cpp を全部書き込んであります。
 #   ・JS は #preview を MutationObserver で見ているので、打ち込み後の再描画でも効きます。
 #   ・on / off は <html data-hl> と window.mdhl.on()/off() で切り替える。
 # ===========================================================================
@@ -333,7 +337,9 @@ class Api:
             if not self.settings.get("highlight", True):      # 🎨 強調 OFF で書き出し
                 hl_css, hl_js = "", ""
             else:
-                hl_js = "<script>\n%s\n</script>\n" % hl_js
+                # 書き出す HTML には、この文書で使っている言語の規則だけを残す
+                # （プレビュー側の build_html は、打ち込み中に新しい言語が増えるので全言語のまま）
+                hl_js = "<script>\n%s\n</script>\n" % hl_prune(hl_js, used_langs(text or ""))
             html_doc = PAGE % {"lang": "ja", "title": _title_of(text, path),
                                "css": CSS,
                                "theme_head": THEME_HEAD % {"mode": mode, "key": key},

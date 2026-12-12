@@ -1,6 +1,11 @@
 /* md2html-viewer / md2html の構文強調表示
-    内蔵（md2html.py）: bat / sh / json / ini / python / powershell
-    このファイルだけの追加: c / cpp（別名 c++, cc, cxx, h, hpp, hh）
+    exe 内蔵（md2html.py）: bat / sh / json / ini / powershell（別名 ps1, pwsh）
+    このファイル側（= exe を再ビルド不要で編集できる）:
+                 python / typescript(ts, tsx) / javascript(js, jsx) / java /
+                 csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
+                 php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
+                 plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
+                 xml(html, htm, xhtml, svg) / rust(rs) / makefile(make, mk, mak)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
    （読み込みはアプリの**起動時**。反映には起動し直しが必要）。
@@ -29,7 +34,9 @@ var HL_RULES = {
     ['s', /^"[^"]*"|^'[^']*'/],
     ['v', /^\$\{[^}]*\}|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
     ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
-    ['k', /^\[\[?|]]\?/]
+    // 素の識別子。これを最後に食わせないと、1 文字ずつ進んだ地点で
+    // main の末尾 "in" や done の途中がキーワードに化ける
+    ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
   ],
   json: [
     ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
@@ -44,16 +51,6 @@ var HL_RULES = {
     ['v', /^[A-Za-z0-9_.\-]+(?=\s*=)/],
     ['s', /^"[^"]*"|^'[^']*'/],
     ['n', /^-?\d+(?:\.\d+)?/]
-  ],
-  python: [
-    ['c', /^#[^\n]*/],
-    ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
-    ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
-    ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
-    ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
-    ['k', /^(?:True|False|None)\b/],
-    ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
-    ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/]
   ],
   powershell: [
     ['c', /^<#[\s\S]*?#>|^#[^\n]*/],
@@ -121,11 +118,55 @@ function hlClear(root) {
   }
 }
 function hlRefresh() {
-  if (hlEnabled()) { hlApply(document); } else { hlClear(document); }
+  if (hlEnabled()) { hlApply(document); hlCopyAdd(); } else { hlClear(document); hlCopyOff(); }
 }
+/* ---- コピー用ボタン（コードブロックにマウスを載せると浮かぶ） ----
+   強調表示の仕組みと同じスクリプトに入れているので、--no-highlight や
+   highlight.js を外したファイルではボタンも出ない（軽量なまま）。 */
+function hlCopyAdd() {
+  var pres = document.querySelectorAll('pre');
+  for (var i = 0; i < pres.length; i++) {
+    var p = pres[i];
+    if (p.querySelector(':scope > .md-copy')) continue;
+    var b = document.createElement('button');
+    b.className = 'md-copy';
+    b.type = 'button';
+    b.textContent = '⧉ コピー';
+    b.setAttribute('aria-label', 'このコードをコピー');
+    p.appendChild(b);
+  }
+}
+function hlCopyOff() {
+  var bs = document.querySelectorAll('pre > .md-copy');
+  for (var i = 0; i < bs.length; i++) { bs[i].parentNode.removeChild(bs[i]); }
+}
+function hlCopyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(null, function () { hlCopyFallback(t); });
+    return;
+  }
+  hlCopyFallback(t);
+}
+function hlCopyFallback(t) {
+  var ta = document.createElement('textarea');
+  ta.value = t;
+  ta.style.position = 'fixed'; ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (err) {}
+  document.body.removeChild(ta);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('button.md-copy') : null;
+  if (!b) return;
+  var code = b.parentNode.querySelector('code');
+  hlCopyText(code ? code.textContent : '');
+  b.textContent = 'コピーしました';
+  setTimeout(function () { b.textContent = '⧉ コピー'; }, 1200);
+});
 window.mdhl = {
-  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlApply(document); },
-  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlClear(document); }
+  on: function () { document.documentElement.setAttribute('data-hl', 'on'); hlRefresh(); },
+  off: function () { document.documentElement.setAttribute('data-hl', 'off'); hlRefresh(); }
 };
 function hlWatch() {
   hlRefresh();
@@ -138,7 +179,180 @@ function hlWatch() {
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', hlWatch);
 } else { hlWatch(); }
-/* ---- ここから追加言語（内蔵規則には含まれない） ---------------------------- */
+/* ---- ここから追加言語（exe 内蔵の bat / sh / json / ini / powershell 以外）。      ----
+       このファイルに有る物だけなので、追加・修正はビルド不要で即反映される。          ---- */
+
+HL_RULES.python = [
+  ['c', /^#[^\n]*/],
+  ['s', /^([rbfu]{0,2})((?:[\x22]{3})[\s\S]*?(?:[\x22]{3})|(?:[\x27]{3})[\s\S]*?(?:[\x27]{3}))/i],   // トリプルクォート
+  ['s', /^([rbfu]{0,2})("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/i],
+  ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
+  ['k', /^(?:def|class|return|yield|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|global|nonlocal|assert|del|async|await)\b/],
+  ['k', /^(?:True|False|None)\b/],
+  ['v', /^(?:print|len|range|open|str|int|float|list|dict|set|tuple|enumerate|zip|sorted|sum|min|max|abs|type|isinstance|super|self)\b/],
+  ['n', /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/],
+  // 素の識別子（os / path / listdir など）。これを最後に食わせないと、
+  // 1 文字ずつ進んだ地点で endswith の with や join の in がキーワードに化ける
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+HL_RULES.typescript = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  // テンプレートリテラルは改行を跨ぐので最初の方でまとめて拾う
+  ['s', /^`(?:[^`\\]|\\[\s\S])*`|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'|^'(?:[^'\\]|\\.)*'/],
+  ['v', /^(?:string|number|boolean|bigint|symbol|any|unknown|never|void|object|Array|Record|Promise|Map|Set|Partial|Required|Readonly|Pick|Omit|ReturnType|console|JSON|Math|Date)\b/],
+  ['k', /^(?:const|let|var|function|return|if|else|for|while|do|switch|case|default|break|continue|new|delete|typeof|instanceof|in|of|class|extends|implements|interface|type|enum|namespace|declare|abstract|public|private|protected|readonly|static|get|set|as|from|import|export|require|async|await|yield|try|catch|finally|throw|this|super|null|undefined|true|false)\b/],
+  ['n', /^(?:0[xXbBoO][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)(?:n|f)?\b/],
+  // 素の識別子（python と同じ受け皿。メンバ名・単語の途中を食わせる）
+  ['p', /^[A-Za-z_$][A-Za-z0-9_$]*/]
+];
+
+HL_RULES.javascript = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  // テンプレートリテラルは改行を跨ぐので最初にまとめて拾う
+  ['s', /^`(?:[^`\\]|\\[\s\S])*`|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^(?:console|JSON|Math|Date|Array|Object|String|Number|Boolean|Promise|Map|Set|WeakMap|RegExp|Error|Symbol|globalThis|window|document)\b/],
+  ['k', /^(?:const|let|var|function|return|if|else|for|while|do|switch|case|default|break|continue|new|delete|typeof|instanceof|in|of|class|extends|super|this|get|set|static|async|await|yield|try|catch|finally|throw|import|export|from|as|void|null|undefined|true|false)\b/],
+  ['n', /^(?:0[xXbBoO][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)(?:n)?\b/],
+  ['p', /^[A-Za-z_$][A-Za-z0-9_$]*/]
+];
+
+HL_RULES.java = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^@[A-Za-z_][A-Za-z0-9_.]*/],
+  ['v', /^(?:String|Integer|Long|Double|Float|Boolean|Character|Byte|Short|Object|List|ArrayList|Map|HashMap|Set|HashSet|Optional|Stream|Collections|Arrays|System|Objects|StringBuilder|StringBuffer|Thread|Runnable|Exception|RuntimeException|IOException|File)\b/],
+  ['k', /^(?:public|private|protected|static|final|abstract|class|interface|enum|record|extends|implements|import|package|new|this|super|return|if|else|for|while|do|switch|case|default|break|continue|try|catch|finally|throw|throws|synchronized|volatile|transient|native|instanceof|assert|void|boolean|byte|short|int|long|float|double|char|var|true|false|null)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)[lLfFdD]?\b/],
+  ['p', /^[A-Za-z_$][A-Za-z0-9_$]*/]
+];
+
+HL_RULES.csharp = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  // 逐語リテラル @"..." は改行を跨ぐので先に拾う
+  ['s', /^@"(?:[^"]|"")*"|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^(?:string|int|long|short|byte|sbyte|uint|ulong|ushort|bool|char|float|double|decimal|object|void|var|dynamic|Task|List|Dictionary|Array|Enumerable|String|Console|Math|DateTime|StringBuilder|Exception)\b/],
+  ['k', /^(?:public|private|protected|internal|static|readonly|const|abstract|sealed|partial|override|virtual|new|class|struct|interface|enum|record|namespace|using|goto|return|if|else|for|foreach|while|do|switch|case|default|break|continue|in|out|ref|params|try|catch|finally|throw|is|as|typeof|sizeof|checked|unchecked|unsafe|lock|yield|async|await|get|set|init|this|base|true|false|null|operator|implicit|explicit|delegate|event)\b/],
+  ['n', /^(?:0[xXbB][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)[fFdDmMuUlL]{0,2}\b/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+HL_RULES.pascal = [
+  ['c', /^\/\/[^\n]*|^\{[\s\S]*?\}|^\(\*[\s\S]*?\*\)/],
+  // パスカルは ' の中は '' と書く
+  ['s', /^'(?:[^']|'')*'/],
+  ['v', /^(?:Integer|Cardinal|LongInt|ShortInt|Byte|Word|Int64|QWord|Real|Single|Double|Extended|Boolean|ByteBool|WordBool|LongBool|Char|AnsiChar|WideChar|String|AnsiString|WideString|UnicodeString|PChar|Pointer|TObject|TList|TStringList|TStrings|TArray|Exception)\b/i],
+  ['k', /^(?:program|unit|library|uses|interface|implementation|type|const|var|label|begin|end|array|file|record|set|packed|procedure|function|constructor|destructor|property|class|object|private|protected|public|published|ancestor|override|virtual|abstract|sealed|inline|if|then|else|case|of|while|do|repeat|until|for|to|downto|with|try|except|finally|raise|on|goto|exit|break|continue|nil|true|false|and|or|xor|not|div|mod|in|is|as|shl|shr|initialization|finalization|out|result|self)\b/i],
+  ['n', /^(?:\$[0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+HL_RULES.go = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  // バッククォートは raw 文字列（改行 OK）
+  ['s', /^`[^`]*`|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^(?:int|int8|int16|int32|int64|uint|uint8|uint16|uint32|uint64|uintptr|float32|float64|complex64|complex128|string|bool|byte|rune|error|any)\b/],
+  ['v', /^(?:fmt|strings|strconv|os|errors|sort|sync|time|math|bytes|bufio|context|json|http|io|regexp|atomic)\b/],
+  ['k', /^(?:package|import|func|var|const|type|struct|interface|map|chan|go|defer|return|if|else|for|range|switch|case|default|select|break|continue|goto|fallthrough|nil|true|false|make|new|len|cap|append|copy|delete|close|panic|recover|complex|real|imag|print|println)\b/],
+  ['n', /^(?:0[xXoObB][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+HL_RULES.ruby = [
+  ['c', /^#[^\n]*|^=begin[\s\S]*?^=end/m],
+  ['s', /^%[wWiIqQr]?[\[\{\(<"'](?:[^)\}>\\\n]|\\.)*[\]\}>"']|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  // 名前解決の `::`（Demo::Runner）を先に素通し。でないと右の `:` がシンボル規則に拾われる
+  ['p', /^::/],
+  ['s', /^:[A-Za-z_][A-Za-z0-9_]*[?!]?/],
+['v', /^(?:puts|print|p|pp|require|require_relative|include|extend|attr_accessor|attr_reader|attr_writer|define_method|instance_variable_get|instance_variable_set|to_s|to_i|to_f|inspect)\b/],
+  ['k', /^(?:def|end|class|module|if|elsif|else|unless|case|when|then|while|until|for|in|do|begin|rescue|ensure|retry|raise|return|yield|block_given|lambda|proc|new|self|super|nil|true|false|and|or|not|defined|alias|undef|break|next|redo|require|__FILE__|__dir__)\b/],
+  ['n', /^(?:0[xXoObB][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*[?!]?/]
+];
+
+HL_RULES.perl = [
+  ['c', /^#[^\n]*/],
+  ['s', /^q[qrw]?[\[\{\(<"'](?:[^)\}>\\\n]|\\.)*[\]\}>"']|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^[$@%][A-Za-z_][A-Za-z0-9_:]*|^[$@%][*!&]?|^[$_][A-Za-z0-9_]*/],
+  ['v', /^(?:use|strict|warnings|Carp|Exporter|Getopt|Stdout|Data::Dumper)\b/],
+  ['k', /^(?:my|our|local|sub|if|elsif|else|unless|while|until|for|foreach|do|last|next|redo|return|goto|and|or|not|xor|eq|ne|lt|gt|le|ge|cmp|undef|defined|exists|delete|eval|die|warn|print|printf|say|open|close|opendir|closedir|read|write|push|pop|shift|unshift|splice|keys|values|each|sort|reverse|map|grep|join|split|chomp|chop|require|package|BEGIN|END)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_:]*/]
+];
+
+HL_RULES.php = [
+  ['c', /^\/\/[^\n]*|^#[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^\$[A-Za-z_][A-Za-z0-9_]*/],
+  // <?php は「? が < の数量指定」にならないようエスケープする
+  ['k', /^<\?php\b|^\?>/i],
+  ['k', /^(?:abstract|and|array|as|break|callable|case|catch|class|clone|const|continue|declare|default|do|echo|else|elseif|empty|endforeach|enddeclare|endfor|endforeach|endif|endswitch|endwhile|enum|extends|final|finally|fn|for|foreach|function|global|goto|if|implements|include|include_once|instanceof|insteadof|interface|isset|list|match|namespace|new|or|print|private|protected|public|readonly|require|require_once|return|static|switch|throw|trait|try|unset|use|var|while|xor|yield|true|false|null|self|parent|this)\b/i],
+  ['v', /^(?:int|float|string|bool|iterable|object|mixed|void|never|number)\b/i],
+  ['n', /^(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+HL_RULES.cobol = [
+  // 行頭 * は乗算の * と区別できないので、自由形の *> の方だけコメント扱いにする
+  ['c', /^\*>[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['s', /^"(?:[^"\\]|\\.)*"|^'(?:[^'\\]|\\.)*'/],
+  // レベル番号（01 / 77 / 88 など）
+  ['n', /^\d{1,2}(?=\s)/],
+  // COBOL は単語にハイphen を含む（DISPLAY-AREA など）ので \b ではなく
+  // 「次が単語文字なら却下」で区切る（END-IF のような語は自分でハイphen を持つ）
+  ['k', /^(?:IDENTIFICATION|ENVIRONMENT|CONFIGURATION|DATA|PROCEDURE|DIVISION|PROGRAM-ID|AUTHOR|INSTALLATION|DATE-WRITTEN|DATE-COMPILED|SECURITY|REMARKS|SECTION|SOURCE-COMPUTER|OBJECT-COMPUTER|SPECIAL-NAMES|REPOSITORY|WORKING-STORAGE|LOCAL-STORAGE|LINKAGE|FILE-CONTROL|I-O-CONTROL|INPUT-OUTPUT|ORGANIZATION|SEQUENTIAL|INDEXED|RELATIVE|ACCESS|RECORD-KEY|ALTERNATE|RECORD|PASSWORD|ASSIGN|DISK|TAPE|PRINTER|RECORDING|USAGE|PICTURE|PIC|VALUE|OCCURS|DEPENDING|INDEX|ASCENDING|DESCENDING|FILLER|SIGN|LEADING|TRAILING|SEPARATE|CHARACTER|ZERO|ZEROS|ZEROFILL|JUSTIFIED|SYNCHRONIZED|COMP|COMPUTATIONAL|BINARY|PACKED-DECIMAL|DISPLAY|PERFORM|UNTIL|VARYING|THROUGH|GIVING|COMPUTE|ADD|SUBTRACT|MULTIPLY|DIVIDE|REMAINDER|MOVE|TO|DISPLAY|ACCEPT|STRING|UNSTRING|DELIMITED|INSPECT|TALLYING|CONVERTING|REPLACING|IF|THEN|ELSE|END-IF|EVALUATE|END-EVALUATE|WHEN|OTHER|CALL|USING|RETURNING|RETURN-CODE|GOBACK|EXIT|STOP|RUN|ENTRY|END-CALL|OPEN|EXTEND|CLOSE|READ|REWRITE|DELETE|WRITE|START|EQUAL|GREATER|LESS|THAN|HIGH-VALUE|LOW-VALUE|QUOTE|QUOTES|SPACE|SPACES|FUNCTION|LENGTH)(?![-0-9A-Za-z_])/i],
+  ['k', /^(?:IS|ARE|OF|IN|BY|FROM|ON|ALL|NOT|AND|OR|TRUE|FALSE|NULL|ANY|INTO|WITH|AS|END|SET)(?![-0-9A-Za-z_])/i],
+  ['n', /^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/],
+  ['p', /^[A-Za-z][A-Za-z0-9-]*/]
+];
+
+HL_RULES.vb = [
+  // Visual Basic / VBA / VB.NET / VBScript 共通（大文字小文字は無関係）
+  // 文字列は " のみ。' は文字列に使わないので、' から行末まではコメントで安全
+  ['c', /^'[^\n]*|^REM\b[^\n]*/i],
+  ['s', /^"(?:[^"]|"")*"/],
+  // 日付リテラル #2026-12-12# など
+  ['n', /^#[0-9]{1,4}[-\/][0-9]{1,2}[-\/][0-9]{1,4}#|^#[0-9]/],
+  ['v', /^(?:MsgBox|InputBox|CreateObject|GetObject|WScript|Err|Application|Workbook|Worksheet|Cells|Range|ActiveSheet|ThisWorkbook|Console|Math|DateTime|Now|Today|Format|CStr|CLng|CDbl|CInt|CDate|Len|Left|Right|Mid|Trim|UCase|LCase|Replace|Split|Join|InStr|IsNumeric|IsEmpty|IsNull|IsObject)\b/i],
+  ['k', /^(?:Option|Explicit|Strict|Const|Dim|ReDim|Static|Private|Public|Friend|Protected|Module|Class|Interface|Structure|Enum|Sub|Function|Property|Get|Let|Set|End|Exit|Then|ElseIf|Else|If|Select|Case|For|Each|In|Next|To|Step|Do|While|Wend|Loop|Until|With|Try|Catch|Finally|Throw|Resume|GoTo|On|Error|Return|ByVal|ByRef|ParamArray|Optional|Overrides|Overloads|Overridable|MustInherit|MustOverride|Inherits|Implements|Namespace|Imports|Using|Await|Async|Yield|Declare|Alias|Lib|AddressOf|AddHandler|RemoveHandler|RaiseEvent|WithEvents|Call|Of|As|Is|IsNot|Like|AndAlso|OrElse|And|Or|Not|Xor|Imp|Mod|New|Nothing|Null|True|False|Me|MyBase|MyClass|Collection|Dictionary|Integer|Long|Short|Byte|SByte|UInteger|ULong|Double|Single|Decimal|Boolean|Char|String|Object|Date|Variant)\b/i],
+  ['n', /^(?:&[hH][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+HL_RULES.plsql = [
+  ['c', /^--[^\n]*|^\/\*[\s\S]*?\*\//],
+  // Oracle は ' が文字列、" は区切り識別子
+  ['s', /^'(?:[^']|'')*'|^"(?:[^"]|"")*"/],
+  ['v', /^(?:DBMS_OUTPUT|DBMS_LOB|DBMS_SQL|DBMS_RANDOM|UTL_FILE|UTL_HTTP|STANDARD|SQL|USER|DUAL)\b/i],
+  // SQL の組み込み関数（DBMS_ 系と同じ色にした方が読みやすい）
+  ['v', /^(?:COUNT|SUM|AVG|MIN|MAX|LENGTH|SUBSTR|INSTR|TRIM|LTRIM|RTRIM|NVL|NVL2|COALESCE|TO_CHAR|TO_NUMBER|TO_DATE|TO_TIMESTAMP|SYSDATE|SYSTIMESTAMP|LOWER|UPPER|SUBSTRB|LPAD|RPAD|ABS|ROUND|TRUNC|MOD|GREATEST|LEAST|ADD_MONTHS|MONTHS_BETWEEN)\b/i],
+  // %TYPE / %ROWTYPE / SQL%ROWCOUNT など
+  ['k', /^%[A-Za-z_]+/i],
+  ['k', /^(?:SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|OR|REPLACE|ALTER|DROP|TRUNCATE|MERGE|USING|ON|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|GROUP|BY|HAVING|ORDER|ASC|DESC|DISTINCT|UNION|ALL|MINUS|INTERSECT|CONNECT|START|PRIOR|LEVEL|ROWNUM|PROCEDURE|FUNCTION|PACKAGE|BODY|DECLARE|BEGIN|END|EXCEPTION|WHEN|OTHERS|RAISE|RAISE_APPLICATION_ERROR|IF|THEN|ELSIF|ELSE|CASE|LOOP|FOR|WHILE|EXIT|CONTINUE|RETURN|IS|AS|IN|OUT|NOCOPY|INOUT|CONSTANT|DEFAULT|CURSOR|OPEN|FETCH|CLOSE|BULK|COLLECT|LIMIT|FORALL|TYPE|TABLE|RECORD|INDEX|OF|PRAGMA|AUTONOMOUS_TRANSACTION|SERIALLY_REUSABLE|COMMIT|ROLLBACK|SAVEPOINT|TO|GRANT|REVOKE|EXECUTE|CALL|DETERMINISTIC|RESULT_CACHE|IMMUTABLE|PIPELINED|NUMBER|NUMERIC|VARCHAR2|VARCHAR|CHAR|NCHAR|NVARCHAR2|DATE|TIMESTAMP|CLOB|BLOB|BFILE|RAW|BOOLEAN|BINARY_INTEGER|PLS_INTEGER|SIMPLE_INTEGER|INTEGER|SMALLINT|FLOAT|REAL|SYS_REFCURSOR|ROWCOUNT|FOUND|NOTFOUND|ISOPEN|NULL|TRUE|FALSE)\b/i],
+  ['n', /^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_$#]*/]
+];
+
+/* フェンスに書かれやすい別名 */
+HL_RULES.ts = HL_RULES.typescript;
+HL_RULES.tsx = HL_RULES.typescript;
+HL_RULES.js = HL_RULES.javascript;
+HL_RULES.jsx = HL_RULES.javascript;
+HL_RULES['c#'] = HL_RULES.csharp;
+HL_RULES.cs = HL_RULES.csharp;
+HL_RULES.pas = HL_RULES.pascal;
+HL_RULES.delphi = HL_RULES.pascal;
+HL_RULES.rb = HL_RULES.ruby;
+HL_RULES.pl = HL_RULES.perl;
+HL_RULES.cob = HL_RULES.cobol;
+HL_RULES.vbscript = HL_RULES.vb;
+HL_RULES.vbs = HL_RULES.vb;
+HL_RULES.vba = HL_RULES.vb;
+HL_RULES.vbnet = HL_RULES.vb;
+HL_RULES.basic = HL_RULES.vb;
+HL_RULES.sql = HL_RULES.plsql;
+HL_RULES.pls = HL_RULES.plsql;
+HL_RULES.oracle = HL_RULES.plsql;
 
 /* C / C++：コメント → プリプロセッサ → 文字列 → 数値 → キーワード の順で当てる。
    数値は必ず単語として拾う（int2 の 2 が化けないようにする）。 */
@@ -164,3 +378,58 @@ HL_RULES.cxx = HL_RULES.cpp;
 HL_RULES.h = HL_RULES.c;
 HL_RULES.hpp = HL_RULES.cpp;
 HL_RULES.hh = HL_RULES.cpp;
+
+/* XML / HTML：コメント → CDATA・宣言 → タグ名 → 属性名 → 属性値 → 実体 → 閉じ括弧 の順で当てる。
+   属性値は < を含まない前提で拾う（コードブロック内の XML / HTML では十分）。
+   1 文字ずつ進むので、タグの間のテキストはそのまま素通しになる。 */
+HL_RULES.xml = [
+  ['c', /^<!--[\s\S]*?-->/],
+  ['k', /^<!\[CDATA\[[\s\S]*?\]\]>|^<\?[\s\S]*?\?>|^<!DOCTYPE[^>]*>/i],
+  ['k', /^<\/?[A-Za-z][A-Za-z0-9_:.-]*/],
+  ['v', /^[A-Za-z_:][A-Za-z0-9_:.-]*(?=\s*=\s*["'])/],
+  ['s', /^"[^"<>]*"|^'[^'<>]*'/],
+  ['n', /^&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);/],
+  ['k', /^\/?>/]
+];
+
+/* Rust：コメント → 属性（#[…], #![…]）→ 文字列（raw / char）→ ライフタイム → マクロ →
+   数値 → 型 → キーワード → 素の識別子。char（'a'）をライフタイム（'a）より先に当てる。 */
+HL_RULES.rust = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['v', /^#!?\[[^\]]*\]/],
+  ['s', /^r#"[\s\S]*?"#|^r"[\s\S]*?"|^b?"(?:[^"\\\n]|\\.)*"/],
+  ['s', /^b?'(?:\\.|[^'\\\n])'/],
+  ['v', /^'(?:static|_)(?![A-Za-z0-9_])|^'[A-Za-z_][A-Za-z0-9_]*/],
+  ['v', /^[a-z_][a-z0-9_]*!(?![=])/],
+  ['n', /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?)[a-zA-Z0-9_]*/],
+  ['v', /^(?:[iu](?:8|16|32|64|128|size)|f32|f64|bool|char|str|String|Self|self|super|crate|Vec|Option|Some|None|Ok|Err|Result|Box|Rc|Arc|Cell|RefCell|HashMap|HashSet|BTreeMap|Cow|Iterator|Into|From|Default|Error|Display|Debug|Clone|Send|Sync|Future)\b/],
+  ['k', /^(?:as|async|await|break|const|continue|dyn|else|enum|extern|false|fn|for|if|impl|in|let|loop|match|mod|move|mut|pub|ref|return|static|struct|trait|true|type|union|unsafe|use|where|while)\b/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+/* Makefile：コメント → 指示文 → 変数（代入名と参照）→ ターゲット → 文字列 → 数値。
+   ターゲット行は「コロンの前に空白が有らない」ものだけ（`echo a: b` を誤爆させない）。
+   実行行（Tab 始まり）の中のシェルコマンドは塗らない。 */
+HL_RULES.makefile = [
+  ['c', /^#[^\n]*/],
+  ['k', /^(?:ifeq|ifneq|ifdef|ifndef|else|endif|define|endef|export|unexport|override|vpath|undefine|-?include)\b/],
+  ['v', /^[A-Za-z_][A-Za-z0-9_-]*(?=\s*[:?+]?=)/],
+  ['v', /^\$\([^)]*\)|^\$\{[^}]*\}|^\$[>@^<%*?!]/],
+  ['k', /^[A-Za-z0-9_.$%()\/-]+(?=:(?!=))/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  // `-Wall` / `-O2` などのフラグはここで素通し（でないと `O2` の数字だけ色が付く）
+  ['p', /^-[A-Za-z0-9_.+]+/],
+  // 直後に語の続き（文字・アンダースコア・ドット）が続く数は塗らない。
+  // でないと `PROG = md2html$(EXE)` の `2html` が数値規則に拾われる
+  ['n', /^(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)(?![A-Za-z0-9_.])/]
+];
+
+/* フェンスに書かれやすい別名 */
+HL_RULES.html = HL_RULES.xml;
+HL_RULES.htm = HL_RULES.xml;
+HL_RULES.xhtml = HL_RULES.xml;
+HL_RULES.svg = HL_RULES.xml;
+HL_RULES.rs = HL_RULES.rust;
+HL_RULES.make = HL_RULES.makefile;
+HL_RULES.mk = HL_RULES.makefile;
+HL_RULES.mak = HL_RULES.makefile;
