@@ -39,6 +39,7 @@ DEFAULTS = {
     "reverse": False,       # 左右のペインを入れ替える（エディタを右に）
     "view_only": False,     # 単一ペイン（md ビュアーのみ）。True でエディタ非表示・読み取り専用
     "highlight": True,      # コードの構文強調表示。OFF にするとプレビューと HTML 出力の両方から外れる
+    "find_case": False,     # プレビュー内検索で大文字／小文字を区別する（a/A ボタン）
 }
 
 
@@ -452,6 +453,10 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
 #find button { border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
   border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer; font-family: inherit; }
 #find button:hover { border-color: var(--blue); }
+#find-case { font-size: 12px; }              /* 他よりひとまわり小さく */
+#find button.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, var(--btn-bg));
+  color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--blue);
+}                                            /* ON（区別する）は囲い＋下地。文字を青にしないのはコントラスト不足 */
 mark.mdfind { background: color-mix(in srgb, var(--blue) 30%, transparent); color: inherit; border-radius: 2px; }
 mark.mdfind.cur { background: var(--blue); color: #fff; }
 footer { display: flex; gap: 14px; align-items: center; padding: 4px 12px; font-size: 11.5px;
@@ -534,6 +539,7 @@ footer b { color: var(--ink); font-weight: 600; }
   <div id="splitter" title="ドラッグで幅を調整"></div>
   <div id="preview-wrap"><main id="preview"></main>
     <div id="find">
+      <button id="find-case" title="大文字／小文字を区別する">a/A</button>
       <input id="find-q" type="text" placeholder="検索" spellcheck="false">
       <span id="find-n"></span>
       <button id="find-prev" title="前へ（Shift+Enter / Shift+F3）">▲</button>
@@ -684,6 +690,7 @@ function init() {
     applyRev();
     applyView();
     applyTheme();
+    applyFind();
     render();
     applyHl();          // render 後（ブロックが存在してから）に ON/OFF を反映する
   });
@@ -756,7 +763,7 @@ document.addEventListener('keydown', function (e) {
    対象はプレビュー本文だけ。構文強調の <span> を壊さないように、テキストノードを
    <mark class="mdfind"> に割る方式にしています（閉じる／打ち直すときは元に戻す）。
    エディタ側の検索は別の想定（ダイアログ）なので、ここでは触りません。 */
-var F = { hits: [], at: -1, cur: null, timer: null };
+var F = { hits: [], at: -1, cur: null, timer: null, cs: false };
 function findOpen() { return $('find').classList.contains('on'); }
 function findInfo(t, none) {
   var n = $('find-n');
@@ -779,20 +786,22 @@ function findRun(keep) {
   var q = $('find-q').value;
   findClear();
   if (!q) { findInfo('', false); return; }
-  var low = q.toLowerCase(), pv = $('preview');
+  var cs = !!F.cs;                                /* a/A: 大文字／小文字を区別するか */
+  var needle = cs ? q : q.toLowerCase(), pv = $('preview');
   var walker = document.createTreeWalker(pv, NodeFilter.SHOW_TEXT, {
     acceptNode: function (n) {
       if (!n.nodeValue || !n.nodeValue.replace(/\\s/g, '')) return NodeFilter.FILTER_REJECT;
       var tag = n.parentNode ? n.parentNode.nodeName : '';
       if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'MARK') return NodeFilter.FILTER_REJECT;
-      return n.nodeValue.toLowerCase().indexOf(low) >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return (cs ? n.nodeValue : n.nodeValue.toLowerCase()).indexOf(needle) >= 0
+             ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
     }
   });
   var nodes = [], n;
   while ((n = walker.nextNode())) nodes.push(n);       // 走査中に DOM を書き換えない
   nodes.forEach(function (tn) {
-    var v = tn.nodeValue, l = v.toLowerCase(), frag = document.createDocumentFragment(), from = 0, i;
-    while ((i = l.indexOf(low, from)) >= 0) {
+    var v = tn.nodeValue, l = cs ? v : v.toLowerCase(), frag = document.createDocumentFragment(), from = 0, i;
+    while ((i = l.indexOf(needle, from)) >= 0) {
       if (i > from) frag.appendChild(document.createTextNode(v.slice(from, i)));
       var mk = document.createElement('mark');
       mk.className = 'mdfind';
@@ -851,6 +860,16 @@ $('find-q').addEventListener('keydown', function (e) {
 $('find-prev').onclick = function () { findStep(-1); };
 $('find-next').onclick = function () { findStep(1); };
 $('find-x').onclick = hideFind;
+$('find-case').onclick = function () {                /* a/A: 区別の ON/OFF（押したらその場で再検索） */
+  F.cs = !F.cs;
+  this.classList.toggle('on', F.cs);
+  queueSave('find_case', F.cs);                       /* 設定に保存 → 次回起動時も同じ状態 */
+  findRun(true);
+};
+function applyFind() {                                /* 起動時：保存された a/A の状態を戻す */
+  F.cs = !!S.settings.find_case;
+  $('find-case').classList.toggle('on', F.cs);
+}
 
 /* ---- 右クリックのショートメニュー（テキスト操作） ----
    WebView2 標準のメニューだと「印刷」「辞書」「Back」などが混ざるため、
