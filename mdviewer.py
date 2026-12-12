@@ -434,6 +434,27 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
 #preview-wrap main { display: block; max-width: 880px; margin: 18px auto; padding: 24px 30px 40px;
   background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
 #preview-wrap.wide main { max-width: none; margin: 14px; }
+/* プレビュー内検索（Firefox の検索バー風）。ペインしたちに下から出します。
+   sticky にしているので、本文をいくらスクロールしてもペインの下に張り付いたまま。 */
+#preview-wrap { position: relative; display: flex; flex-direction: column; }
+#preview-wrap > main { flex: 0 0 auto; }     /* 本文は潰さない。バーは margin-top:auto で下へ押す */
+#find { position: sticky; bottom: 12px; z-index: 30; display: none; align-items: center; gap: 5px;
+  width: fit-content; max-width: calc(100% - 24px); margin: auto 14px 0 auto; padding: 6px 8px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 8px 26px rgba(0,0,0,.30); font-size: 13px; }
+#find.on { display: flex; }
+#find-q { width: 230px; border: 1px solid var(--btn-line); background: var(--bg); color: var(--ink);
+  border-radius: 7px; padding: 4px 8px; font-size: 13px; font-family: inherit; outline: none; }
+#find-q:focus { border-color: var(--blue); }
+#find.miss #find-q { border-color: var(--red); }
+#find-n { min-width: 66px; text-align: right; color: var(--ink2); font-size: 12px; }
+#find-n.none { color: var(--red); }
+#find button { border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
+  border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer; font-family: inherit; }
+#find button:hover { border-color: var(--blue); }
+#find kbd { color: var(--ink2); font: 10px Consolas, monospace; }
+mark.mdfind { background: color-mix(in srgb, var(--blue) 30%, transparent); color: inherit; border-radius: 2px; }
+mark.mdfind.cur { background: var(--blue); color: #fff; }
 footer { display: flex; gap: 14px; align-items: center; padding: 4px 12px; font-size: 11.5px;
   color: var(--ink2); background: var(--paper); border-top: 1px solid var(--line); }
 footer b { color: var(--ink); font-weight: 600; }
@@ -441,7 +462,8 @@ footer b { color: var(--ink); font-weight: 600; }
 @page { margin: 16mm 15mm; }
 @media print {
   html, body { height: auto !important; overflow: visible !important; display: block; background: #fff; }
-  header, footer, #editor, #splitter, #drop { display: none !important; }
+  header, footer, #editor, #splitter, #drop, #find { display: none !important; }
+  mark.mdfind, mark.mdfind.cur { background: transparent; color: inherit; }
   main.app { display: block; }
   #preview-wrap { flex: none !important; overflow: visible !important; min-width: 0; }
   #preview-wrap main { max-width: none; margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none; }
@@ -506,12 +528,21 @@ footer b { color: var(--ink); font-weight: 600; }
   <button id="b-minus" title="文字を小さく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A−</button>
   <button id="b-plus" title="文字を大きく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A＋</button>
   <span class="grow"></span>
-  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Ctrl+ホイール 文字サイズ / F2 ビューのみ</span>
+  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Ctrl+ホイール 文字サイズ / F2 ビューのみ / Ctrl+F 検索</span>
 </header>
 <main class="app">
   <div id="editor"><textarea id="md" spellcheck="false" placeholder="# ここに Markdown を入力"></textarea></div>
   <div id="splitter" title="ドラッグで幅を調整"></div>
-  <div id="preview-wrap"><main id="preview"></main></div>
+  <div id="preview-wrap"><main id="preview"></main>
+    <div id="find">
+      <input id="find-q" type="text" placeholder="検索" spellcheck="false">
+      <span id="find-n"></span>
+      <button id="find-prev" title="前へ（Shift+Enter / Shift+F3）">▲</button>
+      <button id="find-next" title="次へ（Enter / F3）">▼</button>
+      <button id="find-x" title="閉じる（Esc）">✕</button>
+      <kbd>Esc</kbd>
+    </div>
+  </div>
 </main>
 <footer>
   <span id="f-file">無題</span>
@@ -531,6 +562,8 @@ footer b { color: var(--ink); font-weight: 600; }
   <div data-act="del">削除<kbd>Del</kbd></div>
   <hr>
   <div data-act="all">すべて選択<kbd>Ctrl+A</kbd></div>
+  <hr data-when="pv">
+  <div data-act="find" data-when="pv">検索<kbd>Ctrl+F</kbd></div>
 </div>
 <div id="ctxf">
   <div data-fact="reload">開きなおす</div>
@@ -555,6 +588,9 @@ function render() {
   var text = $('md').value;
   apiCall('render', text).then(function (html) {
     $('preview').innerHTML = html || '';
+    /* 本文が入れ替わるとマーキングは消える。構文強調（MutationObserver）が終ってから
+       塗り直さないと、コードブロックの中の <mark> を強調側に壊されるので一拍置く。 */
+    if (findOpen()) setTimeout(function () { findRun(true); }, 80);
     busy = false;
     if (queued) { queued = false; render(); }
     count(); caret();
@@ -704,8 +740,10 @@ $('md').addEventListener('keydown', function (e) {
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'F2') { e.preventDefault(); toggleView(); return; }   // Ctrl とは無関係で使える
+  if (e.key === 'F3') { e.preventDefault(); findAgain(e.shiftKey); return; }
   if (!(e.ctrlKey || e.metaKey)) return;
   var k = e.key.toLowerCase();
+  if (k === 'f') { e.preventDefault(); showFind(); return; }          // プレビュー内検索（下のバー）
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
   else if (k === 'o') { e.preventDefault(); apiCall('open_dialog').then(show); }
   else if (k === 'n') { e.preventDefault(); if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function (r) { S.path = null; $('md').value=''; uReset(); S.dirty=false; titleFile(); render(); }); } }
@@ -716,6 +754,106 @@ document.addEventListener('keydown', function (e) {
     $('preview-wrap').scrollTop += (k === 'arrowdown' ? 60 : -60);
   }
 });
+/* ---- プレビュー内検索（Firefox 風のボトムバー） ----
+   対象はプレビュー本文だけ。構文強調の <span> を壊さないように、テキストノードを
+   <mark class="mdfind"> に割る方式にしています（閉じる／打ち直すときは元に戻す）。
+   エディタ側の検索は別の想定（ダイアログ）なので、ここでは触りません。 */
+var F = { hits: [], at: -1, cur: null, timer: null };
+function findOpen() { return $('find').classList.contains('on'); }
+function findInfo(t, none) {
+  var n = $('find-n');
+  n.textContent = t;
+  n.classList.toggle('none', !!none);
+  $('find').classList.toggle('miss', !!none);
+}
+function findClear() {
+  var pv = $('preview'), marks = pv.querySelectorAll('mark.mdfind'), i, m, p;
+  for (i = 0; i < marks.length; i++) {
+    m = marks[i]; p = m.parentNode;
+    if (!p) continue;                       // 先の unwrap で親ごと外れている
+    while (m.firstChild) p.insertBefore(m.firstChild, m);
+    p.removeChild(m);
+  }
+  pv.normalize();                           // 分断されたテキストノードを戻しておく
+  F.hits = []; F.at = -1; F.cur = null;
+}
+function findRun(keep) {
+  var q = $('find-q').value;
+  findClear();
+  if (!q) { findInfo('', false); return; }
+  var low = q.toLowerCase(), pv = $('preview');
+  var walker = document.createTreeWalker(pv, NodeFilter.SHOW_TEXT, {
+    acceptNode: function (n) {
+      if (!n.nodeValue || !n.nodeValue.replace(/\\s/g, '')) return NodeFilter.FILTER_REJECT;
+      var tag = n.parentNode ? n.parentNode.nodeName : '';
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'MARK') return NodeFilter.FILTER_REJECT;
+      return n.nodeValue.toLowerCase().indexOf(low) >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+    }
+  });
+  var nodes = [], n;
+  while ((n = walker.nextNode())) nodes.push(n);       // 走査中に DOM を書き換えない
+  nodes.forEach(function (tn) {
+    var v = tn.nodeValue, l = v.toLowerCase(), frag = document.createDocumentFragment(), from = 0, i;
+    while ((i = l.indexOf(low, from)) >= 0) {
+      if (i > from) frag.appendChild(document.createTextNode(v.slice(from, i)));
+      var mk = document.createElement('mark');
+      mk.className = 'mdfind';
+      mk.textContent = v.substr(i, q.length);
+      frag.appendChild(mk);
+      F.hits.push(mk);
+      from = i + q.length;
+    }
+    if (from < v.length) frag.appendChild(document.createTextNode(v.slice(from)));
+    if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+  });
+  if (!F.hits.length) { findInfo('一致なし', true); return; }
+  var at = keep && F.at > 0 ? Math.min(F.at, F.hits.length - 1) : 0;
+  findGoto(at, !keep);
+}
+function findGoto(i, scroll) {
+  if (!F.hits.length) return;
+  var n = F.hits.length;
+  i = ((i % n) + n) % n;                     // 周回（末尾から次へ → 先頭へ）
+  if (F.cur) F.cur.classList.remove('cur');
+  F.at = i; F.cur = F.hits[i];
+  F.cur.classList.add('cur');
+  if (scroll !== false) F.cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  findInfo((i + 1) + ' / ' + n + ' 件', false);
+}
+function showFind() {
+  var bar = $('find'), q = $('find-q');
+  bar.classList.add('on');
+  var sel = String(window.getSelection() || '').trim();
+  if (sel && sel.length <= 80 && sel.indexOf('\\n') < 0) q.value = sel;   // 選んだ語をそのまま
+  q.focus(); q.select();
+  findRun(false);
+}
+function hideFind() {
+  $('find').classList.remove('on');
+  findClear();
+  findInfo('', false);
+  if (document.activeElement === $('find-q')) document.activeElement.blur();
+}
+function findStep(d) {
+  if (!F.hits.length) { findRun(false); return; }
+  findGoto(F.at + d, true);
+}
+function findAgain(back) {                 // F3 / Shift+F3（バーが閉じていたら開く）
+  if (!findOpen()) { showFind(); return; }
+  findStep(back ? -1 : 1);
+}
+$('find-q').addEventListener('input', function () {
+  clearTimeout(F.timer);
+  F.timer = setTimeout(function () { findRun(false); }, 120);
+});
+$('find-q').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hideFind(); }
+});
+$('find-prev').onclick = function () { findStep(-1); };
+$('find-next').onclick = function () { findStep(1); };
+$('find-x').onclick = hideFind;
+
 /* ---- 右クリックのショートメニュー（テキスト操作） ----
    WebView2 標準のメニューだと「印刷」「辞書」「Back」などが混ざるため、
    エディタ／プレビューでは自前の短いメニューを出す。 */
@@ -795,6 +933,8 @@ function ctxShow(e, on) {
   var has = sel > 0;
   Array.prototype.forEach.call(m.children, function (d) {
     var act = d.dataset.act;
+    /* data-when の付いた項目（プレビュー専用の「検索」など）は、そのペインのときだけ出す */
+    if (d.dataset.when) { d.style.display = d.dataset.when === on ? '' : 'none'; if (!act) return; }
     if (!act) return;
     var off = (act === 'cut' || act === 'del' || act === 'copy') && !has
            || act === 'undo' && (on !== 'md' || !U.hist.length)
@@ -834,6 +974,7 @@ $('ctx').addEventListener('mousedown', function (e) {
   var act = d.dataset.act, md = $('md');
   ctxHide();
   if (ctxOn === 'pv') {
+    if (act === 'find') { showFind(); return; }
     if (act === 'copy') { ctxCopyText(String(window.getSelection())); }
     else if (act === 'all') { var r = document.createRange(); r.selectNodeContents($('preview'));
                               var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
@@ -913,6 +1054,8 @@ $('b-view').onclick = toggleView;
 function applyHl() {
   var on = S.settings.highlight !== false;
   if (window.mdhl) { on ? window.mdhl.on() : window.mdhl.off(); }
+  /* 強調の ON/OFF はコードブロックの中を組み直して <mark> を消すので、検索中なら塗り直す */
+  if (findOpen()) setTimeout(function () { findRun(true); }, 0);
   $('b-hl').style.borderColor = on ? 'var(--blue)' : '';
   $('b-hl').textContent = on ? '🎨 強調✓' : '🎨 強調';
 }
