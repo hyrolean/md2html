@@ -138,6 +138,10 @@ md2html-viewer.exe D:\notes\hogehoge.md
 | `c` **`cpp`** | コメント・プリプロセッサ（`#include` など）・文字列／文字リテラル・キーワード・型・ライブラリ関数・数値（16 進も） |
 | `xml` / `html` | 宣言（`<?xml … ?>`・`<!DOCTYPE …>`）・コメント（`<!-- -->`）・タグ名・属性名・属性値（`""` でも `''` でも）・実体（`&amp;`）・CDATA |
 | `rust` | コメント（`//`・`/* */`）・キーワード・型（`Vec` / `Option` / `u8` など）・マクロ（`println!` / `vec!`）・属性（`#[derive(…)]`）・ライフタイム（`'a`）・文字列（raw・char 含む）・数値（`0xFF_u8` / `1_000` も） |
+| `kotlin` | コメント（`//`・`/* */`・KDoc）・アノテーション（`@Suppress`）・型（`String` / `List` / `Result` など）・キーワード（`fun` / `val` / `data class` / `when` …）・文字列（補間 `${…}`、raw の `""" … """`、char）・関数参照（`Task::name`）・数値（`0xFF_FF` / `1_000_000L` / `1.5f`） |
+| `haskell` | `LANGUAGE` pragma（`{-# … #-}`）・コメント（`--` / `{-- … -}`）・型とコンストラクタ（`IO` / `Maybe` / `Ok` など）・キーワード（`module` / `where` / `do` / `case` …）・組み込み関数（`mapM_` / `putStrLn` / `filter` など）・文字列・char |
+| `r` | コメント（`#`）・代入（`<-` / `<<-` / `->`）・式演算子 `~`・キーワードと定数（`function` / `for` / `next` / `TRUE` / `NA_integer_` …）・組み込み（`data.frame` / `sprintf` / `ggplot` / `list.files` …）・数値（`0L` / `3.5e3`） |
+| `zig` | コメント（`//`）・`@import` のような組み込み・型（`u8` / `usize` / `void` など）・キーワード（`const` / `fn` / `struct` / `defer` / `orelse` …）・文字列と char・数値（`0xFF_FF` / `0b1010_0101`） |
 | `makefile` | コメント（`#`）・指示文（`ifeq` / `include` など）・変数の代入と参照（`$(CC)` / `$@` / `$^`）・ターゲット（`.PHONY` など）・文字列。実行行（Tab 始まり）の中のシェルコマンドは塗りません |
 
 `powershell` は **`ps1` / `pwsh` と書いても同じ**結果になります。
@@ -147,7 +151,7 @@ md2html-viewer.exe D:\notes\hogehoge.md
 `vb` は **`vba` / `vbscript` / `vbs` / `vbnet` / `basic`**、`plsql` は **`sql` / `pls` / `oracle`** と書いても同じです（VBA と VBScript は同じ規則、`sql` は PL/SQL 込みの語彙です）。
 `c` は **`h`**、`cpp` は **`c++` / `cc` / `cxx` / `hpp` / `hh`** と書いても同じです。
 `xml` は **`html` / `htm` / `xhtml` / `svg`** と書いても同じです（HTML と XML は同じ規則です）。
-`rust` は **`rs`**、`makefile` は **`make` / `mk` / `mak`** と書いても同じです。
+`rust` は **`rs`**、`kotlin` は **`kt`**、`haskell` は **`hs`**、`r` は **`rscript`** / **`R`**（大文字のフェンスでも塗れます）、`makefile` は **`make` / `mk` / `mak`** と書いても同じです。
 
 > **注意**: 上の表のうち 19 言語は **exe と同じフォルダの `highlight.js`** に入っています。
 > `highlight.js` を削除すると、内蔵の 5 言語（`bat` / `sh` / `json` / `ini` / `powershell`）だけになります。
@@ -245,6 +249,8 @@ build_md2html-viewer.bat
 - **HTML 出力を軽くするため、強調表示の規則を「その文書で使っている言語だけ」に絞るようにした**。同梱の `highlight.js`（24 言語ぶん）を渡しても、Markdown のフェンスに現れない言語の規則は HTML に埋め込みません（この README だけなら約 4 分の 1）。全言語を載せる `md2html.py --hl-full` も追加。アプリのプレビューは従来どおり全言語ぶんを読み込むので、打ち込み中に新しい言語が増えても塗れます
 - **コードブロックのコピーボタン**を追加。コードの上にマウスを載せると右上に **⧉ コピー** が出ます（クリックで中身がクリップボードへ。キーボードでも `Tab` で辿れます）。印刷時には出ません
 - **python と sh の不要な強調を修正**。`os.path.join` の `in`、`with` などに単語の途中が巻き込まれることはありませんでした。sh の `[[ ]]` も塗らなくしました
+- **Kotlin の構文強調表示**に対応（`kotlin` / `kt`）。KDoc・`@アノテーション`・型名・`fun` / `val` / `data class` / `when` などのキーワード・補間文字列（`${…}`）と raw 文字列・char・`Task::name` のような関数参照・`1_000_000L` / `1.5f` まで塗ります。これも `highlight.js` 側の追加なので **exe の再ビルドは不要**です
+- **Haskell / R / Zig の構文強調表示**に対応（`haskell` / `hs`、`r` / `rscript` / `R`、`zig`）。Haskell は `{-# LANGUAGE … #-}` と `{-- -}` コメント・型とコンストラクタ、R は `<-` などの代入と`~`・`data.frame` / `sprintf` / `ggplot` などの組み込み、Zig は `@import` のような組み込み・`0b1010_0101` まで塗ります。いずれも `highlight.js` 側なので **exe の再ビルドは不要**です
 - **Ruby と Makefile の強調を修正**。Ruby の名前解決 `Demo::Runner` で右の `:` だけがシンボル扱いになっていたのと、Makefile の `PROG = md2html$(EXE)` で `2html` が数値に見えていた不具合を直しました（`::` は素通し、語の途中の数字は塗らない）
 - **検索と置換**（`Ctrl` + `F` / `Ctrl` + `H`）を追加予定
 

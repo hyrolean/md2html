@@ -1,8 +1,8 @@
-# 構文強調表示のサンプル（24 言語）
+# 構文強調表示のサンプル（28 言語）
 
 フェンスに書ける言語名: `bat` / `sh` / `json` / `ini` / `python` / `powershell` /
 `typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` /
-`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `makefile`
+`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `makefile`
 
 変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。
 同じ内容を HTML 側 (`highlight-demo.html`) で色付き表示しています。
@@ -791,6 +791,137 @@ fn main() {
     for (i, x) in [1u32, 2, 3].iter().enumerate() {
         println!("{i}: {x}");
     }
+}
+```
+
+## Kotlin
+
+```kotlin
+package demo
+
+import java.io.File
+import kotlin.math.max
+
+/** 与えられた順にタスクを流す。失敗は Result に閉じ込める */
+@Suppress("unused")
+data class Task(val name: String, val weight: Int = 1) {
+    val tag get() = "task:" + name.lowercase()
+    override fun toString(): String = tag
+}
+
+sealed interface State {
+    object Idle : State
+    data class Running(val at: Long) : State
+}
+
+fun runAll(tasks: List<Task>, limit: Int = 10): Result<Int> = runCatching {
+    var done = 0
+    for ((i, t) in tasks.withIndex()) {
+        if (i >= limit) break
+        when {
+            t.weight <= 0 -> continue
+            else -> println("${t.tag} -> ${t.weight * 2}")
+        }
+        done++
+    }
+    done
+}
+
+fun main() {
+    val raw = """
+        C:\tmp\md2html   // raw 文字列なのでバックスラッシュそのまま
+    """.trimIndent()
+    val chars = 'あ'
+    val mask = 0xFF_FF
+    val big = 1_000_000L
+    val ratio = 1.5f
+    val kind = Task::class
+    listOf(Task("build"), Task("docs")).map(Task::name).forEach(::println)
+    require(raw.isNotEmpty()) { "raw is empty" }
+}
+```
+
+## Haskell
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+module Demo.Runner where
+
+-- 与えられた順に流して、成功件数を返す
+import Data.Text (Text, pack)
+import System.IO (hPutStrLn, stderr)
+
+data Status = Ok Int | Failed String deriving (Show, Eq)
+
+class Run a where
+  runAll :: a -> [String] -> IO Status
+
+instance Run [String] where
+  runAll cmds items = do
+    let picked = take 3 (filter (not . null) items)
+    mapM_ (\c -> putStrLn (c ++ " -> ok")) picked
+    pure (Ok (length picked))
+
+main :: IO ()
+main = do
+  status <- runAll ["build", "test"] ["a", "", "b"]
+  case status of
+    Ok n     -> putStrLn ("done " ++ show n)
+    Failed e -> hPutStrLn stderr e
+```
+
+## R
+
+```r
+#!/usr/bin/env Rscript
+library(ggplot2)
+
+# フォルダ内の md を数えるだけの関数
+count_md <- function(dir, min.size = 0L, verbose = TRUE) {
+  files <- list.files(dir, pattern = "[.]md$")
+  if (!length(files)) {
+    message("no markdown in ", dir)
+    return(NA_integer_)
+  }
+  for (i in seq_along(files)) {
+    if (i %% 2 == 0) next
+    cat(sprintf("%-24s %8d B\n", files[i], file.info(file.path(dir, files[i]))$size))
+  }
+  invisible(sum(file.info(file.path(dir, files))$size))
+}
+
+df <- data.frame(name = c("README", "setup"), size = c(120, 3.5e3))
+print(summary(df))
+p <- ggplot(df, aes(x = name, y = size)) + geom_point(color = "tomato")
+```
+
+## Zig
+
+```zig
+const std = @import("std");
+
+pub const Config = struct {
+    theme: []const u8 = "auto",
+    font: u16 = 16,
+    sync_scroll: bool = true,
+};
+
+// 1 行ずつ数えるだけ
+pub fn count(src: []const u8) usize {
+    var total: usize = 0;
+    for (std.mem.splitScalar(u8, src, 0x0A)) |line| {
+        if (line.len == 0) continue;
+        total += 1;
+    }
+    return total;
+}
+
+pub fn main() !void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const mask: u32 = 0xFF_FF;
+    const bits: u8 = 0b1010_0101;
+    std.debug.print("ok {d} {b}\n", .{ mask, bits });
 }
 ```
 

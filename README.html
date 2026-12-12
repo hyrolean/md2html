@@ -164,7 +164,7 @@ Get-Content note.md -Raw | python md2html.py - -</code></pre>
 <p>Windows では同梱のラッパーで <code>python</code> を省けます。</p>
 <pre><code class="language-powershell">md2html.bat README.md</code></pre>
 <h3>オプション</h3>
-<table><thead><tr><th>オプション</th><th>意味</th></tr></thead><tbody><tr><td><code>src</code></td><td>入力 <code>.md</code>。<code>-</code> にすると標準入力から読みます</td></tr><tr><td><code>dst</code></td><td>出力 <code>.html</code>。省略すると <code>入力の名前.html</code>。<code>-</code> にすると標準出力</td></tr><tr><td><code>--title</code></td><td><code>&lt;title&gt;</code> の内容。省略時は最初の <code># 見出し</code>、それも無ければファイル名</td></tr><tr><td><code>--lang</code></td><td><code>&lt;html lang="…"&gt;</code>。既定は <code>ja</code></td></tr><tr><td><code>--css</code></td><td>既定スタイルの代わりに使う <code>.css</code> ファイル（同梱の <code>themes\</code> を使えます。<strong>このオプションをつけた出力には内蔵のモード切替は付きません</strong>）</td></tr><tr><td><code>--mode</code></td><td>初期の表示モード <code>auto</code> / <code>light</code> / <code>dark</code>。既定は <code>auto</code>（OS の設定に追随）</td></tr><tr><td><code>--no-toggle</code></td><td>☀ / 🌙 の切替ボタンを付けない</td></tr><tr><td><code>--fragment</code></td><td><code>&lt;html&gt;</code>・<code>&lt;head&gt;</code>・<code>&lt;style&gt;</code> を付けないで本文だけ出力します（標準出力）</td></tr><tr><td><code>--no-highlight</code></td><td>コードの構文強調表示（CSS+JS）を付けません。出力が軽くなります</td></tr><tr><td><code>--hl-js</code></td><td>内蔵の強調表示スクリプトの代わりに読み込む JS ファイル。内蔵は <strong><code>bat</code> / <code>sh</code> / <code>json</code> / <code>ini</code> / <code>powershell</code> の 5 言語だけ</strong>なので、それ他（<code>python</code> / <code>typescript</code> / <code>php</code> / <code>vb</code> / <code>plsql</code> / <code>xml</code> / <code>html</code> / <code>rust</code> / <code>makefile</code> など）も塗りたいときは <code>--hl-js md2html-viewer\highlight.js</code> とします</td></tr><tr><td><code>--hl-full</code></td><td>既定は Markdown のフェンスで<strong>使っている言語だけ</strong>の規則を埋め込みます。これを付けると全言語ぶんを埋め込みます（後から言語名を足す予定の文書など）</td></tr><tr><td><code>--help</code></td><td>使い方を表示</td></tr></tbody></table>
+<table><thead><tr><th>オプション</th><th>意味</th></tr></thead><tbody><tr><td><code>src</code></td><td>入力 <code>.md</code>。<code>-</code> にすると標準入力から読みます</td></tr><tr><td><code>dst</code></td><td>出力 <code>.html</code>。省略すると <code>入力の名前.html</code>。<code>-</code> にすると標準出力</td></tr><tr><td><code>--title</code></td><td><code>&lt;title&gt;</code> の内容。省略時は最初の <code># 見出し</code>、それも無ければファイル名</td></tr><tr><td><code>--lang</code></td><td><code>&lt;html lang="…"&gt;</code>。既定は <code>ja</code></td></tr><tr><td><code>--css</code></td><td>既定スタイルの代わりに使う <code>.css</code> ファイル（同梱の <code>themes\</code> を使えます。<strong>このオプションをつけた出力には内蔵のモード切替は付きません</strong>）</td></tr><tr><td><code>--mode</code></td><td>初期の表示モード <code>auto</code> / <code>light</code> / <code>dark</code>。既定は <code>auto</code>（OS の設定に追随）</td></tr><tr><td><code>--no-toggle</code></td><td>☀ / 🌙 の切替ボタンを付けない</td></tr><tr><td><code>--fragment</code></td><td><code>&lt;html&gt;</code>・<code>&lt;head&gt;</code>・<code>&lt;style&gt;</code> を付けないで本文だけ出力します（標準出力）</td></tr><tr><td><code>--no-highlight</code></td><td>コードの構文強調表示（CSS+JS）を付けません。出力が軽くなります</td></tr><tr><td><code>--hl-js</code></td><td>内蔵の強調表示スクリプトの代わりに読み込む JS ファイル。内蔵は <strong><code>bat</code> / <code>sh</code> / <code>json</code> / <code>ini</code> / <code>powershell</code> の 5 言語だけ</strong>なので、それ他（<code>python</code> / <code>typescript</code> / <code>php</code> / <code>vb</code> / <code>plsql</code> / <code>xml</code> / <code>html</code> / <code>rust</code> / <code>kotlin</code> / <code>haskell</code> / <code>r</code> / <code>zig</code> / <code>makefile</code> など）も塗りたいときは <code>--hl-js md2html-viewer\highlight.js</code> とします</td></tr><tr><td><code>--hl-full</code></td><td>既定は Markdown のフェンスで<strong>使っている言語だけ</strong>の規則を埋め込みます。これを付けると全言語ぶんを埋め込みます（後から言語名を足す予定の文書など）</td></tr><tr><td><code>--help</code></td><td>使い方を表示</td></tr></tbody></table>
 <hr>
 <h2>変換される記法</h2>
 <table><thead><tr><th>書き方</th><th>出力</th></tr></thead><tbody><tr><td><code>#</code> 〜 <code>######</code></td><td><code>&lt;h1&gt;</code> 〜 <code>&lt;h6&gt;</code></td></tr><tr><td>空行で区切った文字列</td><td><code>&lt;p&gt;</code>（文中の改行1つは1行にまとめます）</td></tr><tr><td><code>**太字**</code> / <code>*斜体*</code></td><td><code>&lt;strong&gt;</code> / <code>&lt;em&gt;</code></td></tr><tr><td>`<code> </code>コード<code> </code>`</td><td><code>&lt;code&gt;</code>（<strong>中身はそのまま</strong>。<code>**</code> や <code>[]( )</code> も変換しません）</td></tr><tr><td><code>-</code> ・ <code>*</code> で始まる行</td><td><code>&lt;ul&gt;&lt;li&gt;</code></td></tr><tr><td><code>1.</code> <code>2)</code> で始まる行</td><td><code>&lt;ol&gt;&lt;li&gt;</code></td></tr><tr><td><code>| セル | セル |</code>（2行目が <code>| --- | --- |</code>）</td><td><code>&lt;table&gt;</code>（1行目が見出し）</td></tr><tr><td><code>&gt;</code> で始まる行</td><td><code>&lt;blockquote&gt;</code></td></tr><tr><td><code> </code>`<code> </code> で囲む</td><td><code>&lt;pre&gt;&lt;code&gt;</code>（``` の後ろの言語名は無視。中身はそのまま）</td></tr><tr><td><code>[テキスト](URL)</code></td><td><code>&lt;a href&gt;</code></td></tr><tr><td><code>![代替テキスト](画像のパス)</code></td><td><code>&lt;img alt&gt;</code></td></tr><tr><td><code>---</code> / <code>***</code> だけの行</td><td><code>&lt;hr&gt;</code></td></tr></tbody></table>
@@ -234,10 +234,12 @@ test\check.py         検査スクリプト</code></pre>
                  csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
                  php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
                  plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
-                 xml(html, htm, xhtml, svg) / rust(rs) / makefile(make, mk, mak)
+                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / makefile(make, mk, mak)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
-   （読み込みはアプリの**起動時**。反映には起動し直しが必要）。
+   （描画のたびにこのファイルを読み直すので、アプリの**再起動は不要**）。
+   HTML に書き出すときは、その Markdown のフェンスに出た言語の規則だけが埋め込まれます
+   （全部載せにしたいときは `md2html.py --hl-full`）。
 
    決まり:
      ・HL_RULES のキー名 = Markdown のフェンスの言語名（```json なら json）
@@ -390,6 +392,12 @@ HL_RULES.python = [
   // 1 文字ずつ進んだ地点で endswith の with や join の in がキーワードに化ける
   ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
 ];
+
+
+
+
+
+
 
 
 

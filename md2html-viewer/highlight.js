@@ -5,10 +5,12 @@
                  csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
                  php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
                  plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
-                 xml(html, htm, xhtml, svg) / rust(rs) / makefile(make, mk, mak)
+                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / makefile(make, mk, mak)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
-   （読み込みはアプリの**起動時**。反映には起動し直しが必要）。
+   （描画のたびにこのファイルを読み直すので、アプリの**再起動は不要**）。
+   HTML に書き出すときは、その Markdown のフェンスに出た言語の規則だけが埋め込まれます
+   （全部載せにしたいときは `md2html.py --hl-full`）。
 
    決まり:
      ・HL_RULES のキー名 = Markdown のフェンスの言語名（```json なら json）
@@ -407,6 +409,59 @@ HL_RULES.rust = [
   ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
 ];
 
+
+/* Kotlin：コメント → 文字列（raw / 補間）→ アノテーション → 型 → 標準ライブラリ →
+   キーワード → 数値 → 素の識別子。`::class` や `String::format` の `::` は素通し。 */
+HL_RULES.kotlin = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['s', /^"{3}[\s\S]*?"{3}|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^@[A-Za-z_][A-Za-z0-9_]*/],
+  ['v', /^(?:String|Int|Long|Short|Byte|Float|Double|Boolean|Char|UInt|ULong|List|MutableList|Map|MutableMap|Set|MutableSet|Array|IntArray|ArrayList|Pair|Triple|Unit|Any|Nothing|Comparable|Iterable|Sequence|Result|Exception|Throwable)\b/],
+  ['v', /^(?:println|print|listOf|mutableListOf|mapOf|setOf|arrayListOf|hashMapOf|arrayOf|require|requireNotNull|check|assert|lazy|also|apply|let|run|with|takeIf|filter|map|flatMap|forEach|reduce|sumOf|sortedBy|groupBy|distinctBy|toString|toCharArray|format)\b/],
+  ['k', /^(?:package|import|fun|val|var|class|object|interface|enum|annotation|data|sealed|abstract|open|final|override|companion|init|constructor|this|super|if|else|when|for|while|do|in|out|break|continue|return|try|catch|finally|throw|is|as|vararg|typealias|operator|infix|inline|external|tailrec|suspend|private|protected|public|internal|const|lateinit|by|get|set|null|true|false|it)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?[LFluUfFdD]?)(?![A-Za-z0-9_.])/],
+  ['p', /^::[A-Za-z_][A-Za-z0-9_]*/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
+
+/* Haskell：LANGUAGE pragma → コメント（`--` と `{-- -}`）→ 文字列・char → 型・組み込み関数 →
+   キーワード → 数値 → 素の識別子。`::` `->` `=>` は識別子に混ぜない（素通し）。 */
+HL_RULES.haskell = [
+  ['k', /^\{-#[\s\S]*?#-\}/],
+  ['c', /^--[^\n]*|^\{-(?:[^-]|-[^}])*-\}/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^(?:Int|Integer|Float|Double|Rational|Bool|Char|String|Text|ByteString|Maybe|Either|Order|IO|Num|Show|Read|Eq|Ord|Enum|Bounded|Functor|Applicative|Monad|Semigroup)\b/],
+  ['v', /^(?:map|mapM|mapM_|filter|concat|concatMap|foldl|foldr|head|tail|init|last|null|length|reverse|take|drop|span|break|elem|notElem|all|any|zip|zipWith|unzip|lookup|sum|product|sequence|forM|forM_|putStrLn|putStr|print|getLine|getContents|interact|show|read|readLn|error|undefined|seq|until|iterate|repeat|cycle|id|const|curry|uncurry|pure|return|when|unless|fromIntegral|round|floor|ceiling|abs|signum|mod|maxBound|minBound)\b/],
+  ['v', /^[A-Z][A-Za-z0-9_']*/],
+  ['k', /^(?:case|of|then|else|do|let|in|where|if|class|instance|deriving|newtype|data|type|module|import|export|qualified|hiding|as|forall|infix|infixl|infixr|default|rec)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z][A-Za-z0-9_']*|^[A-Z][A-Za-z0-9_']*/]
+];
+
+/* R：コメント → 文字列 → 代入と波線 → 組み込み → キーワード・定数 → 数値 → 識別子（点付き可）。 */
+HL_RULES.r = [
+  ['c', /^#[^\n]*/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['k', /^<<-|^<-|^->>?|^~(?![A-Za-z])/],
+  ['v', /^(?:list\.files|list\.fonts|file\.info|file\.path|dir\.create|c|list|vector|array|matrix|data\.frame|factor|tibble|print|cat|message|paste|paste0|sprintf|format|seq|seq_len|seq_along|rep|nrow|ncol|length|names|dim|head|tail|subset|merge|split|order|sort|unique|table|mean|median|sd|var|quantile|summary|apply|lapply|sapply|vapply|tapply|do\.call|grep|grepl|sub|gsub|regmatches|file\.exists|read\.csv|write\.csv|library|require|source|install\.packages|setwd|ggplot|geom_point|geom_line|labs|theme_minimal)\b/],
+  ['k', /^(?:function|if|else|repeat|while|for|in|break|next|return|invisible|local|TRUE|FALSE|NULL|NA|NaN|Inf|NA_character_|NA_real_|NA_integer_|NA_logical_|T|F)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?[iL]?)(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z.][A-Za-z0-9._]*/]
+];
+
+/* Zig：コメント → 文字列（プレフィックス付きも含む）・char → @組み込み → 型 →
+   キーワード → 数値（0x / 0b / 0o とアンダースコア付き）→ 素の識別子。 */
+HL_RULES.zig = [
+  ['c', /^\/\/[^\n]*/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^[a-z]"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^@[A-Za-z_][A-Za-z0-9_]*/],
+  ['v', /^(?:u8|u16|u32|u64|u128|i8|i16|i32|i64|i128|f16|f32|f64|bool|void|usize|isize|comptime_int|comptime_float|c_char|c_int|c_void|anyerror|anyframe|type|error)\b/],
+  ['k', /^(?:const|var|fn|struct|enum|union|opaque|switch|case|default|if|else|while|for|break|continue|return|defer|errdefer|try|catch|orelse|and|or|not|null|true|false|undefined|asm|linksection|extern|export|pub|use|comptime|callconv|noalias|align|packed|inline|noinline|volatile|test|async|await|suspend|addrspace)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
 /* Makefile：コメント → 指示文 → 変数（代入名と参照）→ ターゲット → 文字列 → 数値。
    ターゲット行は「コロンの前に空白が有らない」ものだけ（`echo a: b` を誤爆させない）。
    実行行（Tab 始まり）の中のシェルコマンドは塗らない。 */
@@ -430,6 +485,10 @@ HL_RULES.htm = HL_RULES.xml;
 HL_RULES.xhtml = HL_RULES.xml;
 HL_RULES.svg = HL_RULES.xml;
 HL_RULES.rs = HL_RULES.rust;
+HL_RULES.kt = HL_RULES.kotlin;
+HL_RULES.hs = HL_RULES.haskell;
+HL_RULES.rscript = HL_RULES.r;
+HL_RULES.R = HL_RULES.r;
 HL_RULES.make = HL_RULES.makefile;
 HL_RULES.mk = HL_RULES.makefile;
 HL_RULES.mak = HL_RULES.makefile;
