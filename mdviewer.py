@@ -41,6 +41,7 @@ DEFAULTS = {
     "highlight": True,      # コードの構文強調表示。OFF にするとプレビューと HTML 出力の両方から外れる
     "find_case": False,     # プレビュー内検索で大文字／小文字を区別する（a/A ボタン）
     "find_all": False,      # 検索の全一致をまとめて強く涂るか（全ボタン）
+    "ed_find_case": False,  # エディタ内検索で大文字／小文字を区別する（a/A ボタン）
 }
 
 
@@ -421,12 +422,23 @@ header .label { color: var(--ink2); font-size: 12px; }
 main.app { flex: 1; display: flex; min-height: 0; max-width: none; margin: 0; padding: 0;
   border: none; border-radius: 0; background: none; box-shadow: none; }
 main.app.rev { flex-direction: row-reverse; }        /* #editor は flex-basis のまま右側になる */
-#editor { flex: 0 0 @@SPLIT@@; min-width: 120px; display: flex; min-height: 0; }
+#editor { flex: 0 0 @@SPLIT@@; min-width: 120px; display: flex; min-height: 0; position: relative;
+  background: var(--paper); }
 #md { flex: 1; width: 100%; resize: none; border: none; outline: none; padding: 16px 18px;
-  background: var(--paper); color: var(--ink); border-right: 1px solid var(--line);
+  position: relative; z-index: 1;      /* 涂りレイヤー #edhl より前に（文字はちゃんと上に） */
+  background: transparent; color: var(--ink); border-right: 1px solid var(--line);
   font: @@EFONT@@px/1.7 Consolas, "Osaka-Mono", "Yu Gothic UI", monospace; tab-size: 4; }
 main.app.rev #md { border-right: none; border-left: 1px solid var(--line); }
 #md.nowrap { white-space: pre; overflow-x: auto; }
+#md::selection { background: var(--blue); color: #fff; }   /* 検索で飛んだ語をはっきり見せる */
+/* エディタ側の一致涂り。textarea はフォーカスを失うと選択が見えにくいので、
+   文字の下に矩形を置く（淡い青＝他の一致、濃い青＋囲い＝現在地）。 */
+#edhl { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0;
+  pointer-events: none; overflow: hidden; }
+#edhl i { position: absolute; display: block; border-radius: 2px;
+  background: color-mix(in srgb, var(--blue) 26%, transparent); }
+#edhl i.cur { background: color-mix(in srgb, var(--blue) 62%, transparent);
+  box-shadow: 0 0 0 1px var(--blue); }
 #splitter { flex: 0 0 6px; cursor: col-resize; background: var(--line); }
 #splitter:hover, #splitter.on { background: var(--blue); }
 /* 単一ペイン（md ビュアーのみ）: エディタと仕切りを消してプレビューをフル幅に */
@@ -445,19 +457,35 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
   background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
   box-shadow: 0 8px 26px rgba(0,0,0,.30); font-size: 13px; }
 #find.on { display: flex; }
-#find-q { width: 230px; border: 1px solid var(--btn-line); background: var(--bg); color: var(--ink);
-  border-radius: 7px; padding: 4px 8px; font-size: 13px; font-family: inherit; outline: none; }
-#find-q:focus { border-color: var(--blue); }
-#find.miss #find-q { border-color: var(--red); }
-#find-n { min-width: 66px; text-align: right; color: var(--ink2); font-size: 12px; }
-#find-n.none { color: var(--red); }
-#find button { border: 1px solid var(--btn-line); background: var(--btn-bg); color: var(--btn-ink);
-  border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer; font-family: inherit; }
-#find button:hover { border-color: var(--blue); }
-#find-case { font-size: 12px; }              /* 他よりひとまわり小さく */
-#find button.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, var(--btn-bg));
+#find-q, #ed-q, #ed-r { width: 230px; border: 1px solid var(--btn-line); background: var(--bg);
+  color: var(--ink); border-radius: 7px; padding: 4px 8px; font-size: 13px; font-family: inherit; outline: none; }
+#find-q:focus, #ed-q:focus, #ed-r:focus { border-color: var(--blue); }
+#find.miss #find-q, #edfind.miss #ed-q { border-color: var(--red); }
+#find-n, #ed-n { min-width: 66px; text-align: right; color: var(--ink2); font-size: 12px; }
+#find-n.none, #ed-n.none { color: var(--red); }
+#find button, #edfind button { border: 1px solid var(--btn-line); background: var(--btn-bg);
+  color: var(--btn-ink); border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer;
+  font-family: inherit; }
+#find button:hover, #edfind button:hover { border-color: var(--blue); }
+#find-case, #ed-case { font-size: 12px; }   /* 他よりひとまわり小さく */
+#find button.on, #edfind button.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, var(--btn-bg));
   color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--blue);
 }                                            /* ON（区別する）は囲い＋下地。文字を青にしないのはコントラスト不足 */
+/* エディタ内の検索・置換（Windows 11 のメモ帳風）。ペイン上部に出します。
+   textarea は涂れないので、一致箇所を選択して見せるのはメモ帳と同じです。 */
+#edfind { position: absolute; top: 8px; right: 16px; z-index: 25; display: none;
+  flex-direction: column; gap: 6px; padding: 7px 8px; background: var(--paper);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 26px rgba(0,0,0,.30);
+  font-size: 13px; max-width: calc(100% - 32px); }
+#edfind.on { display: flex; }
+#edfind > div { display: flex; align-items: center; gap: 5px; }
+#edfind .lbl { color: var(--ink2); font-size: 12px; }
+#ed-q, #ed-r { width: 170px; }
+#ed-n { min-width: 62px; }
+#edfind:not(.rep) #ed-rep { display: none; }        /* ▾（または Ctrl+H）で置換の行を出す */
+#edfind .ph { visibility: hidden; pointer-events: none; }
+                                   /* ▾ 1 つぶん空けて 2 行目の列を 1 行目に揃える（幅を書かない） */
+
 mark.mdfind { background: color-mix(in srgb, var(--blue) 30%, transparent); color: inherit; border-radius: 2px; }
 mark.mdfind.cur { background: var(--blue); color: #fff; }
 /* 全ボタン ON: 一致をみんな現在地と同じ強さで涂り、現在地だけは輪郭で示す */
@@ -538,17 +566,37 @@ footer b { color: var(--ink); font-weight: 600; }
   <button id="b-minus" title="文字を小さく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A−</button>
   <button id="b-plus" title="文字を大きく（Shift で押すとエディタ／Ctrl+ホイールでも可）">A＋</button>
   <span class="grow"></span>
-  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Ctrl+ホイール 文字サイズ / F2 ビューのみ / Ctrl+F 検索</span>
+  <span class="label" id="hint">Ctrl+S 保存 / Tab でインデント / Ctrl+ホイール 文字サイズ / F2 ビューのみ / Ctrl+F 検索 / Ctrl+H 置換</span>
 </header>
 <main class="app">
-  <div id="editor"><textarea id="md" spellcheck="false" placeholder="# ここに Markdown を入力"></textarea></div>
+  <div id="editor"><div id="edhl"></div><textarea id="md" spellcheck="false" placeholder="# ここに Markdown を入力"></textarea>
+    <div id="edfind">
+      <div>
+        <button id="ed-exp" title="置換の行を出す（Ctrl+H）">▾</button>
+        <span class="lbl">検索</span>
+        <input id="ed-q" type="text" spellcheck="false">
+        <button id="ed-case" title="大文字／小文字を区別する">a/A</button>
+        <span id="ed-n"></span>
+        <button id="ed-prev" title="前へ（Shift+Enter / Shift+F3）">▲</button>
+        <button id="ed-next" title="次へ（Enter / F3）">▼</button>
+        <button id="ed-x" title="閉じる（Esc）">✖</button>
+      </div>
+      <div id="ed-rep">
+        <button class="ph" tabindex="-1" aria-hidden="true">▾</button>
+        <span class="lbl">置換</span>
+        <input id="ed-r" type="text" spellcheck="false">
+        <button id="ed-do" title="この一致を置換して次へ（Enter）">置換</button>
+        <button id="ed-all" title="すべて置換（1 回の Ctrl+Z で戻せます）">すべて置換</button>
+      </div>
+    </div>
+  </div>
   <div id="splitter" title="ドラッグで幅を調整"></div>
   <div id="preview-wrap"><main id="preview"></main>
     <div id="find">
-      <button id="find-case" title="大文字／小文字を区別する">a/A</button>
-      <button id="find-all" title="全一致をまとめて強調表示">全</button>
       <input id="find-q" type="text" placeholder="検索" spellcheck="false">
+      <button id="find-case" title="大文字／小文字を区別する">a/A</button>
       <span id="find-n"></span>
+      <button id="find-all" title="全一致をまとめて強調表示">全</button>
       <button id="find-prev" title="前へ（Shift+Enter / Shift+F3）">▲</button>
       <button id="find-next" title="次へ（Enter / F3）">▼</button>
       <button id="find-x" title="閉じる（Esc でも閉じられます）">✖</button>
@@ -574,7 +622,10 @@ footer b { color: var(--ink); font-weight: 600; }
   <hr>
   <div data-act="all">すべて選択<kbd>Ctrl+A</kbd></div>
   <hr data-when="pv">
-  <div data-act="find" data-when="pv">検索<kbd>Ctrl+F</kbd></div>
+  <hr data-when="md">
+<div data-act="findmd" data-when="md">検索<kbd>Ctrl+F</kbd></div>
+<div data-act="repl" data-when="md">置換<kbd>Ctrl+H</kbd></div>
+<div data-act="find" data-when="pv">検索<kbd>Ctrl+F</kbd></div>
 </div>
 <div id="ctxf">
   <div data-fact="reload">開きなおす</div>
@@ -592,7 +643,7 @@ function apiCall(name) {
 function msg(t) { $('f-msg').textContent = t; if (t) setTimeout(function(){ if ($('f-msg').textContent===t) $('f-msg').textContent=''; }, 4000); }
 
 /* ---- 変換（打ち込み停止 0.2 秒後。重い入力は最新の分だけ反映） ---- */
-function schedule() { setDirty(true); clearTimeout(timer); timer = setTimeout(render, 200); }
+function schedule() { setDirty(true); clearTimeout(timer); timer = setTimeout(function () { render(); edHl(); }, 200); }
 function render() {
   if (busy) { queued = true; return; }
   busy = true;
@@ -737,6 +788,7 @@ $('md').addEventListener('keydown', function (e) {
     // やり直しは Ctrl+Shift+Z に統一（Ctrl+Y は他のアプリの習慣とぶつかりやすいので触らない）
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? uRedo() : uUndo(); return; }
   }
+  if (e.key === 'Escape' && edOpen()) { edHide(); return; }   // エディタにいるまま Esc で閉じる
   if (e.key === 'Tab') {           // Tab はスペース 4 つ（Shift+Tab で戻す）
     e.preventDefault();
     var el = e.target, s = el.selectionStart, en = el.selectionEnd;
@@ -752,10 +804,16 @@ $('md').addEventListener('keydown', function (e) {
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'F2') { e.preventDefault(); toggleView(); return; }   // Ctrl とは無関係で使える
-  if (e.key === 'F3') { e.preventDefault(); findAgain(e.shiftKey); return; }
+  if (e.key === 'F3') {                                          // 開いているバー側の次へ・前へ
+    e.preventDefault();
+    if (edOpen()) edStep(e.shiftKey ? -1 : 1); else findAgain(e.shiftKey);
+    return;
+  }
   if (!(e.ctrlKey || e.metaKey)) return;
   var k = e.key.toLowerCase();
-  if (k === 'f') { e.preventDefault(); showFind(); return; }          // プレビュー内検索（下のバー）
+  /* Ctrl+F は見ているペイン側を開く（エディタなら上のバー、プレビューなら下のバー） */
+  if (k === 'f') { e.preventDefault(); document.activeElement === $('md') ? edShow() : showFind(); return; }
+  if (k === 'h') { e.preventDefault(); edShow(true); return; }        // 置換まで開く（メモ帳と同じ）
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
   else if (k === 'o') { e.preventDefault(); apiCall('open_dialog').then(show); }
   else if (k === 'n') { e.preventDefault(); if (!S.dirty || confirm('変更を破棄して新規にしますか？')) { apiCall('new_file').then(function (r) { S.path = null; $('md').value=''; uReset(); S.dirty=false; titleFile(); render(); }); } }
@@ -766,6 +824,251 @@ document.addEventListener('keydown', function (e) {
     $('preview-wrap').scrollTop += (k === 'arrowdown' ? 60 : -60);
   }
 });
+/* ---- エディタ内の検索・置換（Windows 11 のメモ帳風） ----
+   textarea なので涂ることはできず、一致箇所を選択して見せます（メモ帳と同じ挙動）。
+   置換は自前 undo（uProgram）に通すので、Ctrl+Z でまとめて元に戻せます。 */
+var EF = { idx: [], at: -1, timer: null, rects: [], cs: false };
+function edOpen() { return $('edfind').classList.contains('on'); }
+function edUsable() { return !!$('editor').offsetParent; }   // ビューのみではエディタ側を出さない
+function edInfo(t, none) {
+  var n = $('ed-n');
+  n.textContent = t;
+  n.classList.toggle('none', !!none);
+  $('edfind').classList.toggle('miss', !!none);
+}
+function edRun(keep, fromPos, noSel) {             // 位置を数え直す（涂らないので索引だけ）
+  var ta = $('md'), q = $('ed-q').value, v = ta.value, was = EF.at, i, from = 0, j;
+  EF.idx = []; EF.at = -1;
+  if (!q) { edInfo('', false); edHl(); return; }
+  /* a/A: プレビューと同じ。区別しないときは両端を小文字化して拾う。
+     小文字化しても長さも位置も変わらないので、索引も涂りもそのまま使えます。 */
+  var hay = EF.cs ? v : v.toLowerCase(), nd = EF.cs ? q : q.toLowerCase();
+  while ((i = hay.indexOf(nd, from)) >= 0) { EF.idx.push(i); from = i + q.length; }
+  if (!EF.idx.length) { edInfo('一致なし', true); edHl(); return; }
+  if (noSel) {                                     // エディタを打っている最中：件数だけ更新
+    EF.at = (was >= 0 && was < EF.idx.length) ? was : 0;
+    edInfo((EF.at + 1) + ' / ' + EF.idx.length + ' 件', false);
+    edHl();
+    return;
+  }
+  var at = 0;
+  if (typeof fromPos === 'number') {               // 置換のあとは、そこ以降の次の一致へ
+    for (j = 0; j < EF.idx.length; j++) { if (EF.idx[j] >= fromPos) { at = j; break; } }
+  } else if (keep && was > 0) {
+    at = Math.min(was, EF.idx.length - 1);
+  }
+  edGoto(at);
+}
+function edGoto(i) {
+  if (!EF.idx.length) return;
+  var ta = $('md'), n = EF.idx.length, q = $('ed-q').value.length;
+  i = ((i % n) + n) % n;                           // 周回（末尾の次は先頭へ）
+  EF.at = i;
+  // ここではフォーカスを動かさない。検索欄に打っている途中でエディタに
+  // 飛ばれると続きを入力できない（メモ帳もジャンプでフォーカスを奪わない）。
+  ta.setSelectionRange(EF.idx[i], EF.idx[i] + q);
+  edReveal();                                      // 見せ位置は自分で決める
+  edHl();                                          // 涂りも現在地に合わせる
+  caret();
+  edInfo((i + 1) + ' / ' + n + ' 件', false);
+}
+/* textarea は涂れないので一致は「選択」で見せる。その行がバーの裏や画面外に
+   出ないよう、ミラー div で行の位置をはかってからスクロールする
+   （setSelectionRange 任せだと、ページがフォーカスを持たない時に動かない）。 */
+var EDHL_MAX = 300000;                                 /* 本文がこれを超えたら現在地だけ涂る */
+var EDHL_N = 1500;                                     /* 一致が多すぎても現在地だけ */
+function edMirror(ta, cs) {                            /* textarea と同じ組み方の隠し玉 */
+  var m = document.createElement('div');
+  /* clientWidth は padding 込み。content-box のまま同じ幅を渡すとミラーだけ
+     左右の余白ぶん広くなり、長い行の折返し位置がずれて下へいくほど狂う。
+     border-box を明記して内容幅を textarea とぴったり揃える。 */
+  m.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;box-sizing:border-box;' +
+    (ta.classList.contains('nowrap') ? 'white-space:pre;'
+                                    : 'white-space:pre-wrap;word-wrap:break-word;') +
+    'font-family:' + cs.fontFamily + ';font-size:' + cs.fontSize +
+    ';font-weight:' + cs.fontWeight + ';line-height:' + cs.lineHeight +
+    ';letter-spacing:' + cs.letterSpacing + ';tab-size:' + cs.tabSize +
+    ';padding:' + cs.paddingTop + ' ' + cs.paddingRight + ' ' + cs.paddingBottom + ' ' + cs.paddingLeft +
+    ';width:' + ta.clientWidth + 'px';
+  return m;
+}
+function edHl() {                                      /* 一致の位置をはかり直す */
+  var ta = $('md'), hl = $('edhl'), i;
+  EF.rects = [];
+  if (!edOpen() || !EF.idx.length) { hl.innerHTML = ''; return; }
+  var q = $('ed-q').value, text = ta.value, cs = window.getComputedStyle(ta);
+  var cur = EF.at >= 0 ? EF.at : 0;
+  var only = text.length > EDHL_MAX || EF.idx.length > EDHL_N;   /* 重いとき现在是やむを得ない */
+  /* ミラーは本文をそのまま 1 本のテキストノードにし、そこに Range を張る。
+     <span> を差し込むと折返し位置が本文と微妙にずれることがある。 */
+  var m = edMirror(ta, cs);
+  m.textContent = only ? text.slice(0, EF.idx[cur] + q.length) : text;
+  var node = m.firstChild;
+  if (!node) { hl.innerHTML = ''; return; }
+  document.body.appendChild(m);
+  var base = m.getBoundingClientRect(), rng = document.createRange();
+  var lh = parseFloat(cs.lineHeight) || 0, padT = parseFloat(cs.paddingTop) || 0;
+  var padB = parseFloat(cs.paddingBottom) || 0;
+  /* textarea は行の高さを 1/64px に切り詰めて積むが、div（ミラー）は素の小数の
+     まま。26px なら line-height 44.2px に対して textarea は 44.1875px なので、
+     0.0125px/行の差が 1000 行で 1 行分以上（実測 +15px）に育つ。
+     そこで実測したコンテンツ高の比をとって 1 段の実長 pitch に揃える。
+     ※ ミラーは本文末尾の改行を 1 段数えないので、そのぶんだけ足して揃える。
+        本文を途中で切る重いモードでは実測できないので等倍のままにする。 */
+  var tail = text.length && text.charCodeAt(text.length - 1) === 10 ? lh : 0;
+  var A = ta.scrollHeight - padT - padB, B = m.scrollHeight - padT - padB + tail;
+  /* kk: 同じ関数の at0() が矩形ループで k を使うので、ぶつからない名前にする */
+  var kk = (!only && A > 0 && B > 0) ? A / B : 1;
+  if (kk < 0.9 || kk > 1.1) { kk = 1; }
+  var pitch = lh > 0 ? lh * kk : 0;
+  function at0(p, isCur) {
+    rng.setStart(node, p);
+    rng.setEnd(node, p + q.length);
+    var rs = rng.getClientRects(), k, r, up;
+    for (k = 0; k < rs.length; k++) {
+      r = rs[k];
+      /* Range が返すのは文字の高さ（ascent + descent）だけで line-height ではない。
+         差分の半分だけ上へ戻し、塗りは行ボックスいっぱいにしておく。
+         こうしないと半リーディングぶん矩形が下にずれて見える。 */
+      up = Math.max(0, (lh - r.height) / 2);
+      /* 余白より上にあるぶんだけを下ろす（base はミラーの枠の上端） */
+      var y = padT + (r.top - base.top - padT - up) * kk;
+      EF.rects.push([y, r.left - base.left,
+                     Math.max(r.height, pitch), r.width, isCur]);
+    }
+  }
+  if (only) at0(EF.idx[cur], true);
+  else for (i = 0; i < EF.idx.length; i++) at0(EF.idx[i], i === cur);
+  document.body.removeChild(m);
+  edHlMove();
+}
+function edHlMove() {                                  /* スクロールは矩形を動かすだけ */
+  var ta = $('md'), hl = $('edhl'), n = EF.rects.length, kids = hl.children, i, r, d;
+  if (kids.length !== n) {                             /* 数が変わるときだけ作り直す */
+    hl.innerHTML = '';
+    for (i = 0; i < n; i++) hl.appendChild(document.createElement('i'));
+  }
+  for (i = 0; i < n; i++) {
+    r = EF.rects[i]; d = kids[i];
+    d.className = r[4] ? 'cur' : '';
+    d.style.cssText = 'top:' + (r[0] - ta.scrollTop) + 'px;left:' + (r[1] - ta.scrollLeft) +
+                      'px;height:' + r[2] + 'px;width:' + r[3] + 'px';
+  }
+}
+function edReveal() {
+  var ta = $('md'), cs = window.getComputedStyle(ta);
+  var m = edMirror(ta, cs), sp = document.createElement('span');
+  m.appendChild(document.createTextNode(ta.value.slice(0, ta.selectionStart)));
+  m.appendChild(sp);
+  document.body.appendChild(m);
+  var top = sp.offsetTop - ta.scrollTop;                   /* textarea の上端からの位置 */
+  document.body.removeChild(m);
+  var pad = $('edfind').offsetHeight + 16, view = ta.clientHeight;
+  if (top < pad) ta.scrollTop = Math.max(0, ta.scrollTop + top - pad);
+  else if (top > view - 30) ta.scrollTop = ta.scrollTop + top - view + 60;
+}
+var EDPAD0 = null;                                 /* #md の本来の padding-top（基準） */
+function edPad() {                                 /* バーを開いている分だけ上に余白をあける */
+  var ta = $('md'), saved;
+  if (EDPAD0 === null) {                           /* 上書き前の値を 1 回だけ覚えておく */
+    saved = ta.style.paddingTop;
+    ta.style.paddingTop = '';
+    EDPAD0 = parseFloat(getComputedStyle(ta).paddingTop) || 16;
+    ta.style.paddingTop = saved;
+  }
+  ta.style.scrollPaddingTop = ta.style.paddingTop =
+    edOpen() ? (EDPAD0 + $('edfind').offsetHeight + 8) + 'px' : '';
+  edHl();                                          /* 余白ぶん本文が動くので涂りも数え直す */
+}
+function edStep(d) {
+  if (!EF.idx.length) { edRun(false); return; }
+  edGoto(EF.at + d);
+}
+function edRep(on) {                               // 置換の行を出す / 隠す（▾ の向きも変える）
+  $('edfind').classList.toggle('rep', on);
+  $('ed-exp').textContent = on ? '▴' : '▾';
+  $('ed-exp').title = on ? '置換の行を隠す' : '置換の行を出す（Ctrl+H）';
+  edPad();                                         /* 行が増えたぶんバーが伸びるので余白も */
+}
+function edShow(rep) {
+  if (!edUsable()) { showFind(); return; }
+  hideFind();                                      // 二つのバーは同時に開かない
+  var ta = $('md');
+  $('edfind').classList.add('on');
+  if (typeof rep === 'boolean') edRep(rep);
+  var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
+  if (sel && sel.length <= 80 && sel.indexOf('\\n') < 0) $('ed-q').value = sel;   // 選んだ語をそのまま
+  edPad();
+  $('ed-q').focus(); $('ed-q').select();
+  edRun(false);
+}
+function edHide() {
+  $('edfind').classList.remove('on');
+  edPad();
+  edHl();                                          // 涂りも消す
+  edInfo('', false);
+  var a = document.activeElement;
+  if (a === $('ed-q') || a === $('ed-r')) a.blur();
+}
+function edReplace() {                             // 現在の一致を置換して次へ
+  var q = $('ed-q').value;
+  if (!q) return;
+  if (!EF.idx.length) { edRun(false); if (!EF.idx.length) return; }
+  var ta = $('md'), r = $('ed-r').value, p = EF.idx[EF.at];
+  uProgram(function () { ta.setRangeText(r, p, p + q.length, 'end'); });
+  schedule(); caret();
+  edRun(false, p + r.length);                      // 置換した語には戻らない
+}
+function edReplaceAll() {                          // すべて置換は 1 回の undo で戻せる
+  var ta = $('md'), q = $('ed-q').value, r = $('ed-r').value;
+  if (!q) return;
+  if (!EF.idx.length) { edRun(false); if (!EF.idx.length) return; }
+  var n = EF.idx.length, whole = ta.value.split(q).join(r);
+  uProgram(function () { ta.value = whole; });
+  schedule(); caret();
+  edRun(false, 0);
+  msg(n + ' か所を置換しました');
+}
+$('ed-q').addEventListener('input', function () {
+  clearTimeout(EF.timer);
+  EF.timer = setTimeout(function () { edRun(false); }, 120);
+});
+$('ed-q').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') { e.preventDefault(); edStep(e.shiftKey ? -1 : 1); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); edHide(); }
+});
+$('ed-r').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') { e.preventDefault(); edReplace(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); edHide(); }
+});
+/* バーのボタンを押しても入力欄のフォーカスを奪わない（メモ帳と同じ）。
+   押した瞬間（mousedown）を止めるだけで、クリック自体は届きます。 */
+$('edfind').addEventListener('mousedown', function (e) {
+  if (e.target !== $('ed-q') && e.target !== $('ed-r')) e.preventDefault();
+});
+$('ed-exp').onclick = function () {
+  edRep(!$('edfind').classList.contains('rep'));
+  var a = document.activeElement;
+  if (a !== $('ed-q') && a !== $('ed-r')) $('ed-q').focus();
+};
+/* a/A: 大文字／小文字を区別。押したらその場で絞り込み直し、ON は設定に保存します。
+    プレビュー側の a/A とは別に覚える（プレビューで見ている語と、本文で探している語は別）。 */
+$('ed-case').onclick = function () {
+  EF.cs = !EF.cs;
+  this.classList.toggle('on', EF.cs);
+  queueSave('ed_find_case', EF.cs);
+  edRun(true);
+};
+$('ed-prev').onclick = function () { edStep(-1); };
+$('ed-next').onclick = function () { edStep(1); };
+$('ed-x').onclick = edHide;
+$('ed-do').onclick = function () { edReplace(); };
+$('ed-all').onclick = edReplaceAll;
+$('md').addEventListener('scroll', edHlMove);       // 涂りは本文に張り付いたまま
+$('md').addEventListener('input', function () {    // 打ち込みで位置がずれるので数え直す
+  if (edOpen()) { clearTimeout(EF.timer); EF.timer = setTimeout(function () { edRun(true, undefined, true); }, 220); }
+});
+
 /* ---- プレビュー内検索（Firefox 風のボトムバー） ----
    対象はプレビュー本文だけ。構文強調の <span> を壊さないように、テキストノードを
    <mark class="mdfind"> に割る方式にしています（閉じる／打ち直すときは元に戻す）。
@@ -835,6 +1138,7 @@ function findGoto(i, scroll) {
   findInfo((i + 1) + ' / ' + n + ' 件', false);
 }
 function showFind() {
+  edHide();                                       /* エディタ側のバーとはどちらか一方だけ */
   var bar = $('find'), q = $('find-q');
   bar.classList.add('on');
   var sel = String(window.getSelection() || '').trim();
@@ -886,6 +1190,8 @@ function applyFind() {                                /* 起動時：保存さ�
   F.cs = !!S.settings.find_case;
   F.all = !!S.settings.find_all;
   $('find-case').classList.toggle('on', F.cs);
+  EF.cs = !!S.settings.ed_find_case;                 /* エディタ側の a/A は別々に覚える */
+  $('ed-case').classList.toggle('on', EF.cs);
   applyAll();
 }
 
@@ -1001,6 +1307,7 @@ document.addEventListener('contextmenu', function (e) {
 document.addEventListener('mousedown', ctxHide);
 window.addEventListener('blur', ctxHide);
 window.addEventListener('resize', ctxHide);
+window.addEventListener('resize', edHl);   /* 幅が変わると組みも変わる */
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ctxHide(); });
 $('ctx').addEventListener('mousedown', function (e) {
   var d = e.target.closest ? e.target.closest('div[data-act]') : null;
@@ -1015,6 +1322,8 @@ $('ctx').addEventListener('mousedown', function (e) {
                               var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
     return;
   }
+  if (act === 'findmd') { edShow(); return; }        // エディタ側の検索・置換（上のバー）
+  if (act === 'repl') { edShow(true); return; }
   md.focus();
   if (act === 'undo') { uUndo(); }
   else if (act === 'redo') { uRedo(); }
@@ -1081,7 +1390,7 @@ $('b-theme').onclick = function () {
   applyTheme(); msg('表示モード: ' + ({auto:'OS に追随',light:'ライト',dark:'ダーク'})[S.settings.theme]);
 };
 $('b-sync').onclick = function () { S.settings.sync_scroll = !S.settings.sync_scroll; apiCall('set_setting','sync_scroll',S.settings.sync_scroll); this.style.borderColor = S.settings.sync_scroll ? 'var(--blue)' : ''; };
-$('b-wrap').onclick = function () { S.settings.wrap = !S.settings.wrap; apiCall('set_setting','wrap',S.settings.wrap); $('md').classList.toggle('nowrap', !S.settings.wrap); this.style.borderColor = S.settings.wrap ? 'var(--blue)' : ''; };
+$('b-wrap').onclick = function () { S.settings.wrap = !S.settings.wrap; apiCall('set_setting','wrap',S.settings.wrap); $('md').classList.toggle('nowrap', !S.settings.wrap); this.style.borderColor = S.settings.wrap ? 'var(--blue)' : ''; edHl(); };
 $('b-wide').onclick = function () { S.settings.wide = !S.settings.wide; apiCall('set_setting','wide',S.settings.wide); $('preview-wrap').classList.toggle('wide', S.settings.wide); this.style.borderColor = S.settings.wide ? 'var(--blue)' : ''; };
 $('b-swap').onclick = function () { S.settings.reverse = !S.settings.reverse; apiCall('set_setting','reverse',S.settings.reverse); applyRev(); msg(S.settings.reverse ? 'エディタを右に移動しました' : 'エディタを左に戻しました'); };
 $('b-view').onclick = toggleView;
@@ -1103,7 +1412,7 @@ $('b-hl').onclick = function () {
 $('b-minus').onclick = function (e) { e.shiftKey ? setEFont(S.settings.editor_font - 1) : setSize(S.settings.font - 1); };
 $('b-plus').onclick  = function (e) { e.shiftKey ? setEFont(S.settings.editor_font + 1) : setSize(S.settings.font + 1); };
 function setSize(px) { px = Math.max(10, Math.min(30, px)); S.settings.font = px; $('preview-wrap').style.fontSize = px + 'px'; queueSave('font', px); msg('表示サイズ: ' + px + 'px'); }
-function setEFont(px) { px = Math.max(10, Math.min(30, px)); S.settings.editor_font = px; $('md').style.fontSize = px + 'px'; queueSave('editor_font', px); msg('エディタサイズ: ' + px + 'px'); }
+function setEFont(px) { px = Math.max(10, Math.min(30, px)); S.settings.editor_font = px; $('md').style.fontSize = px + 'px'; queueSave('editor_font', px); msg('エディタサイズ: ' + px + 'px'); edHl(); }
 
 /* ---- Ctrl + ホイール = カーソル下ペインの文字サイズをリアルタイムに ----
    WebView2 自身のページズーム（Ctrl+ホイールでも効く）より先に処理したいので capture: true。
@@ -1163,6 +1472,7 @@ link($('preview-wrap'), $('md'),
     if (!dragging) return;
     dragging = false; sp.classList.remove('on'); document.body.style.cursor = '';
     apiCall('set_setting', 'split', S.settings.split);
+    edHl();                                        /* 幅が変わったので涂りも数え直す */
   });
 })();
 
