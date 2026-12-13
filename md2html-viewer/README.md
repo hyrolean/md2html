@@ -1,4 +1,4 @@
-# md2html-viewer 0.2.1
+# md2html-viewer 0.3.0
 
 Markdown を **その場でプレビューしながら編集できる** Windows 単一ファイルアプリです。
 左がエディタ、右がプレビュー。打ち込みをやめた約 0.2 秒後に反映されます。
@@ -252,7 +252,7 @@ build_md2html-viewer.bat
 
 ## 更新履歴
 
-### 0.3.0（次期コミット予定）
+### 0.3.0（2026-12-13）
 - **TypeScript / JavaScript / Java / C# / Pascal / Go / Ruby / Perl / PHP / COBOL / VB / PL-SQL の構文強調表示**に対応（`typescript` / `ts` / `tsx`、`javascript` / `js` / `jsx`、`java`、`csharp` / `cs` / `c#`、`pascal` / `pas` / `delphi`、`go`、`ruby` / `rb`、`perl` / `pl`、`php`、`cobol` / `cob`、`vb` / `vba` / `vbscript` / `vbs` / `vbnet`、`plsql` / `sql` / `pls` / `oracle`）。型名・アノテーション（`@Override`）・シンボル（`:name`）・変数（`$var`）・テンプレートリテラル・数値表記（`0xff_10` / `9007199254740991n` / `1_000.5e-2`）まで塗ります
 - **XML / HTML / Rust / Makefile の構文強調表示**に対応（`xml` / `html` / `htm` / `xhtml` / `svg`、`rust` / `rs`、`makefile` / `make` / `mk` / `mak`）。XML / HTML は宣言（`<!DOCTYPE …>`）・コメント・タグ・属性・実体（`&amp;`）・CDATA、Rust は型・マクロ（`println!`）・属性（`#[derive(…)]`）・ライフタイム・raw 文字列・数値（`0xFF_u8`）、Makefile は指示文・変数参照（`$(CC)` / `$@`）・ターゲットまで塗ります。いずれも同梱の `highlight.js` 側の追加なので **exe の再ビルドは不要**です
 - **構文強調表示の規則を分割**。exe 内蔵は **`bat` / `sh` / `json` / `ini` / `powershell` の 5 言語だけ**にし、それ他（`python` / `typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` / `php` / `cobol` / `vb` / `plsql` / `c` / `cpp`）は同梱の **`highlight.js` 側**に移しました。`highlight.js` を書き換えれば**exe を再ビルドしなくても**言語・色・規則を増やせます。コマンドラインの `md2html.py` には **`--hl-js <path>`** を追加（既定は内蔵の 5 言語のみ）
