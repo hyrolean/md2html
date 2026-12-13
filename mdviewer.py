@@ -42,6 +42,9 @@ DEFAULTS = {
     "find_case": False,     # プレビュー内検索で大文字／小文字を区別する（a/A ボタン）
     "find_all": False,      # 検索の全一致をまとめて強く涂るか（全ボタン）
     "ed_find_case": False,  # エディタ内検索で大文字／小文字を区別する（a/A ボタン）
+    "ed_find_word": False,  # エディタ内検索で単語単位にマッチする（語 ボタン）
+    "ed_find_from": False,  # すべて置換を現在位置から進行方向だけにする（✅ 現在位置から）
+    "ed_find_dir": 1,       # エディタ内検索の既定の向き（1 = 次へ ▼、-1 = 前へ ▲）。▲▼で変えて保存
 }
 
 
@@ -439,6 +442,14 @@ main.app.rev #md { border-right: none; border-left: 1px solid var(--line); }
   background: color-mix(in srgb, var(--blue) 26%, transparent); }
 #edhl i.cur { background: color-mix(in srgb, var(--blue) 62%, transparent);
   box-shadow: 0 0 0 1px var(--blue); }
+/* 置換の行が開いているとき、すべて置換が実際に書き換える一致を琥珀で塗ります。
+   青＝検索の一致、琥珀＝置換される、なので、塗れているぶんだけが変わります。
+   ✅ 現在位置から ON では進行方向（▼/▲）側だけが琥珀になります。 */
+:root { --repl: #a8500a; }                        /* 明色：こげ茶がかりの琥珀 */
+html.dark { --repl: #f2a63a; }                    /* 暗色：文字が淡いので明るい琥珀 */
+#edhl i.tgt { background: color-mix(in srgb, var(--repl) 40%, transparent); }
+#edhl i.cur.tgt { background: color-mix(in srgb, var(--repl) 66%, transparent);
+  box-shadow: 0 0 0 1px var(--blue); }            /* 現在地の囲いは青のまま残す */
 #splitter { flex: 0 0 6px; cursor: col-resize; background: var(--line); }
 #splitter:hover, #splitter.on { background: var(--blue); }
 /* 単一ペイン（md ビュアーのみ）: エディタと仕切りを消してプレビューをフル幅に */
@@ -451,6 +462,9 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
 /* プレビュー内検索（Firefox の検索バー風）。ペインしたちに下から出します。
    sticky にしているので、本文をいくらスクロールしてもペインの下に張り付いたまま。 */
 #preview-wrap { position: relative; display: flex; flex-direction: column; }
+/* 検索バーを閉じるとプレビュー面にフォーカスを移します（↑↓ / PageUp・Down が効くように）。
+   ペイン全体の囲いは見苦しいので出しません。 */
+#preview-wrap:focus { outline: none; }
 #preview-wrap > main { flex: 0 0 auto; }     /* 本文は潰さない。バーは margin-top:auto で下へ押す */
 #find { position: sticky; bottom: 12px; z-index: 30; display: none; align-items: center; gap: 5px;
   width: fit-content; max-width: calc(100% - 24px); margin: auto 14px 0 auto; padding: 6px 8px;
@@ -467,10 +481,13 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
   color: var(--btn-ink); border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer;
   font-family: inherit; }
 #find button:hover, #edfind button:hover { border-color: var(--blue); }
-#find-case, #ed-case { font-size: 12px; }   /* 他よりひとまわり小さく */
+#find-case, #ed-case, #ed-word { font-size: 12px; }   /* 他よりひとまわり小さく */
 #find button.on, #edfind button.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, var(--btn-bg));
   color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--blue);
 }                                            /* ON（区別する）は囲い＋下地。文字を青にしないのはコントラスト不足 */
+#edfind button.dir { border-color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 9%, var(--btn-bg)); }
+                                     /* ▲▼は記憶した向きにうすい囲いだけ（.on のような主張はしない） */
 /* エディタ内の検索・置換（Windows 11 のメモ帳風）。ペイン上部に出します。
    textarea は涂れないので、一致箇所を選択して見せるのはメモ帳と同じです。 */
 #edfind { position: absolute; top: 8px; right: 16px; z-index: 25; display: none;
@@ -478,13 +495,21 @@ main.app.view #preview-wrap { flex: 1 1 auto; }
   border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 26px rgba(0,0,0,.30);
   font-size: 13px; max-width: calc(100% - 32px); }
 #edfind.on { display: flex; }
-#edfind > div { display: flex; align-items: center; gap: 5px; }
+#edfind > div { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+                                   /* 幅が狭いときはボタン行を折り返す。バーは offsetHeight で
+                                      本文の押し下げと涂りを出しているので、高さが増いても追随します */
 #edfind .lbl { color: var(--ink2); font-size: 12px; }
 #ed-q, #ed-r { width: 170px; }
 #ed-n { min-width: 62px; }
 #edfind:not(.rep) #ed-rep { display: none; }        /* ▾（または Ctrl+H）で置換の行を出す */
 #edfind .ph { visibility: hidden; pointer-events: none; }
                                    /* ▾ 1 つぶん空けて 2 行目の列を 1 行目に揃える（幅を書かない） */
+#edfind .ck { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px; font-size: 12px;
+  color: var(--ink2); cursor: pointer; user-select: none; white-space: nowrap; }
+#edfind .ck input { accent-color: var(--blue); width: 15px; height: 15px; margin: 0; }
+#edfind .ck.on { color: var(--ink); font-weight: 600; }
+                                   /* ✅ 現在位置から。文字ごとラベルなので、文字に触れても切り替わります
+                                      （padding ぶんも含めてタップ領域。行は flex なので高さの指定は不要） */
 
 mark.mdfind { background: color-mix(in srgb, var(--blue) 30%, transparent); color: inherit; border-radius: 2px; }
 mark.mdfind.cur { background: var(--blue); color: #fff; }
@@ -576,6 +601,7 @@ footer b { color: var(--ink); font-weight: 600; }
         <span class="lbl">検索</span>
         <input id="ed-q" type="text" spellcheck="false">
         <button id="ed-case" title="大文字／小文字を区別する">a/A</button>
+        <button id="ed-word" title="単語単位でマッチする（needle なら needleword を除く）">語</button>
         <span id="ed-n"></span>
         <button id="ed-prev" title="前へ（Shift+Enter / Shift+F3）">▲</button>
         <button id="ed-next" title="次へ（Enter / F3）">▼</button>
@@ -587,11 +613,12 @@ footer b { color: var(--ink); font-weight: 600; }
         <input id="ed-r" type="text" spellcheck="false">
         <button id="ed-do" title="この一致を置換して次へ（Enter）">置換</button>
         <button id="ed-all" title="すべて置換（1 回の Ctrl+Z で戻せます）">すべて置換</button>
+        <label class="ck" id="ed-from-l" title="チェックすると、すべて置換が現在位置より進行方向（▼/▲）の一致だけを置き換えます（末尾から先頭には回り込みません）"><input id="ed-from" type="checkbox">現在位置から</label>
       </div>
     </div>
   </div>
   <div id="splitter" title="ドラッグで幅を調整"></div>
-  <div id="preview-wrap"><main id="preview"></main>
+  <div id="preview-wrap" tabindex="-1"><main id="preview"></main>
     <div id="find">
       <input id="find-q" type="text" placeholder="検索" spellcheck="false">
       <button id="find-case" title="大文字／小文字を区別する">a/A</button>
@@ -625,7 +652,9 @@ footer b { color: var(--ink); font-weight: 600; }
   <hr data-when="md">
 <div data-act="findmd" data-when="md">検索<kbd>Ctrl+F</kbd></div>
 <div data-act="repl" data-when="md">置換<kbd>Ctrl+H</kbd></div>
+<div data-act="findnext" data-when="md">次を検索<kbd>F3</kbd></div>
 <div data-act="find" data-when="pv">検索<kbd>Ctrl+F</kbd></div>
+<div data-act="findnext" data-when="pv">次を検索<kbd>F3</kbd></div>
 </div>
 <div id="ctxf">
   <div data-fact="reload">開きなおす</div>
@@ -806,7 +835,12 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'F2') { e.preventDefault(); toggleView(); return; }   // Ctrl とは無関係で使える
   if (e.key === 'F3') {                                          // 開いているバー側の次へ・前へ
     e.preventDefault();
-    if (edOpen()) edStep(e.shiftKey ? -1 : 1); else findAgain(e.shiftKey);
+    /* 向きは記憶したほうへ（Shift で逆）。エディタのバーが閉いていても、
+       このセッションに語が残っていれば、そちらを追います（スピードメニューと同じ）。 */
+    var fd = e.shiftKey ? -EF.dir : EF.dir;
+    if (edOpen()) edStep(fd);
+    else if (!findOpen() && $('ed-q').value && edUsable()) edFollow(fd);
+    else findAgain(e.shiftKey);
     return;
   }
   if (!(e.ctrlKey || e.metaKey)) return;
@@ -827,7 +861,9 @@ document.addEventListener('keydown', function (e) {
 /* ---- エディタ内の検索・置換（Windows 11 のメモ帳風） ----
    textarea なので涂ることはできず、一致箇所を選択して見せます（メモ帳と同じ挙動）。
    置換は自前 undo（uProgram）に通すので、Ctrl+Z でまとめて元に戻せます。 */
-var EF = { idx: [], at: -1, timer: null, rects: [], cs: false };
+var EF = { idx: [], at: -1, timer: null, rects: [], cs: false, ww: false,
+           live: false, dir: 1, rg: null };  /* live = 検索を開始したか／dir = 記憶した向き（1 ▼, -1 ▲）
+           rg = すべて置換が対象にする索引の範囲 [lo, hi)。涂りの色だけ変えるのに使います */
 function edOpen() { return $('edfind').classList.contains('on'); }
 function edUsable() { return !!$('editor').offsetParent; }   // ビューのみではエディタ側を出さない
 function edInfo(t, none) {
@@ -836,6 +872,30 @@ function edInfo(t, none) {
   n.classList.toggle('none', !!none);
   $('edfind').classList.toggle('miss', !!none);
 }
+/* 語（単語マッチ）の境界。前後がこの「単語の文字」なら単語の途中とみなします。
+   ES5 のままにしたいので \\p{L} は使わず、コード範囲で書きました（漢字・かな・ハングル・
+   全角英数・欧文／キリル／ギリシア／タイなど。空白と記号は境界なので素で除けます）。 */
+function edWordChar(k) {                       // 単語の文字かどうか（コード範囲で判定）
+  /* ES5 のまま。Unicode の文字クラスには頼らず、数値で書きます（この HTML 文字列の中ではバックスラッシュ付きのエスケープが Python 側に吸収される余地があるため）。
+     漢字・かな・半角カナ・ハングル・全角英数も「単語の文字」なので、日本語でも
+     「日本語」の中の「日本」は単語の途中になります。空白と記号は境界。 */
+  return (k >= 48 && k <= 57) || (k >= 65 && k <= 90) || k === 95 || (k >= 97 && k <= 122) ||
+         (k >= 0xc0 && k <= 0x2ff) || (k >= 0x370 && k <= 0x4ff) || (k >= 0xe01 && k <= 0xe7f) ||
+         (k >= 0x3040 && k <= 0x30ff) || (k >= 0x3400 && k <= 0x4dbf) || (k >= 0x4e00 && k <= 0x9fff) ||
+         (k >= 0xac00 && k <= 0xd7af) || (k >= 0xf900 && k <= 0xfaff) || (k >= 0xff10 && k <= 0xff19) ||
+         (k >= 0xff21 && k <= 0xff3a) || (k >= 0xff41 && k <= 0xff5a) || (k >= 0xff66 && k <= 0xff9f);
+}
+/* 検索の開始位置。キャレット（選択の先頭）から数えて、▼ は以降の最初、
+   ▲ はその直前。見つからなければ周回して、それぞれ末尾・先頭からにします。 */
+function edNearCaret(pos, d) {
+  var j, n = EF.idx.length;
+  if (d >= 0) {
+    for (j = 0; j < n; j++) { if (EF.idx[j] >= pos) return j; }
+    return n - 1;
+  }
+  for (j = n - 1; j >= 0; j--) { if (EF.idx[j] < pos) return j; }
+  return 0;
+}
 function edRun(keep, fromPos, noSel) {             // 位置を数え直す（涂らないので索引だけ）
   var ta = $('md'), q = $('ed-q').value, v = ta.value, was = EF.at, i, from = 0, j;
   EF.idx = []; EF.at = -1;
@@ -843,11 +903,22 @@ function edRun(keep, fromPos, noSel) {             // 位置を数え直す（�
   /* a/A: プレビューと同じ。区別しないときは両端を小文字化して拾う。
      小文字化しても長さも位置も変わらないので、索引も涂りもそのまま使えます。 */
   var hay = EF.cs ? v : v.toLowerCase(), nd = EF.cs ? q : q.toLowerCase();
-  while ((i = hay.indexOf(nd, from)) >= 0) { EF.idx.push(i); from = i + q.length; }
+  while ((i = hay.indexOf(nd, from)) >= 0) {
+    /* 語 ON: 前後が単語の文字なら単語の途中なので数えない（needle なら needleword を除く）。
+       charCodeAt は範囲外なら NaN なので、先頭・末尾はそのまま境界になります。
+       小文字化済みの hay から拾うので、a/A とも噛み合います。 */
+    if (!EF.ww || (!edWordChar(hay.charCodeAt(i - 1)) &&
+                   !edWordChar(hay.charCodeAt(i + q.length)))) EF.idx.push(i);
+    from = i + q.length;
+  }
   if (!EF.idx.length) { edInfo('一致なし', true); edHl(); return; }
-  if (noSel) {                                     // エディタを打っている最中：件数だけ更新
-    EF.at = (was >= 0 && was < EF.idx.length) ? was : 0;
-    edInfo((EF.at + 1) + ' / ' + EF.idx.length + ' 件', false);
+  if (!EF.live || noSel) {           // 開始前（バーを開いた直後）と、本文を打っている最中
+    /* キャレットは動かさない。件数だけ出し、涂りは現在地なしで全件を淡く見せます。
+       開始は Enter・▲▼・スピードメニューのときだけ。前に打った語で
+       開いた途端にキャレットが飛ぶのが、いちばん紛らわしかったので。 */
+    EF.at = EF.live ? ((was >= 0 && was < EF.idx.length) ? was : 0) : -1;
+    edInfo(EF.at >= 0 ? (EF.at + 1) + ' / ' + EF.idx.length + ' 件'
+                      : EF.idx.length + ' 件', false);
     edHl();
     return;
   }
@@ -856,6 +927,8 @@ function edRun(keep, fromPos, noSel) {             // 位置を数え直す（�
     for (j = 0; j < EF.idx.length; j++) { if (EF.idx[j] >= fromPos) { at = j; break; } }
   } else if (keep && was > 0) {
     at = Math.min(was, EF.idx.length - 1);
+  } else {
+    at = edNearCaret(ta.selectionStart, EF.dir);   // 開始：先頭ではなくキャレット位置から
   }
   edGoto(at);
 }
@@ -895,9 +968,11 @@ function edMirror(ta, cs) {                            /* textarea と同じ組�
 function edHl() {                                      /* 一致の位置をはかり直す */
   var ta = $('md'), hl = $('edhl'), i;
   EF.rects = [];
+  EF.rg = edRepTgt();                                  /* 置換の行が開いていれば琥珀の範囲 */
   if (!edOpen() || !EF.idx.length) { hl.innerHTML = ''; return; }
   var q = $('ed-q').value, text = ta.value, cs = window.getComputedStyle(ta);
-  var cur = EF.at >= 0 ? EF.at : 0;
+  var has = EF.at >= 0;                            /* 開始前は現在地なし。淡い涂りだけ */
+  var cur = has ? EF.at : 0;
   var only = text.length > EDHL_MAX || EF.idx.length > EDHL_N;   /* 重いとき现在是やむを得ない */
   /* ミラーは本文をそのまま 1 本のテキストノードにし、そこに Range を張る。
      <span> を差し込むと折返し位置が本文と微妙にずれることがある。 */
@@ -921,7 +996,7 @@ function edHl() {                                      /* 一致の位置をは�
   var kk = (!only && A > 0 && B > 0) ? A / B : 1;
   if (kk < 0.9 || kk > 1.1) { kk = 1; }
   var pitch = lh > 0 ? lh * kk : 0;
-  function at0(p, isCur) {
+  function at0(p, isCur, mi) {
     rng.setStart(node, p);
     rng.setEnd(node, p + q.length);
     var rs = rng.getClientRects(), k, r, up;
@@ -934,23 +1009,26 @@ function edHl() {                                      /* 一致の位置をは�
       /* 余白より上にあるぶんだけを下ろす（base はミラーの枠の上端） */
       var y = padT + (r.top - base.top - padT - up) * kk;
       EF.rects.push([y, r.left - base.left,
-                     Math.max(r.height, pitch), r.width, isCur]);
+                     Math.max(r.height, pitch), r.width, isCur, mi]);
     }
   }
-  if (only) at0(EF.idx[cur], true);
-  else for (i = 0; i < EF.idx.length; i++) at0(EF.idx[i], i === cur);
+  if (only) at0(EF.idx[cur], has, cur);
+  else for (i = 0; i < EF.idx.length; i++) at0(EF.idx[i], has && i === cur, i);
   document.body.removeChild(m);
   edHlMove();
 }
 function edHlMove() {                                  /* スクロールは矩形を動かすだけ */
-  var ta = $('md'), hl = $('edhl'), n = EF.rects.length, kids = hl.children, i, r, d;
+  var ta = $('md'), hl = $('edhl'), n = EF.rects.length, kids = hl.children, i, r, d, cls;
   if (kids.length !== n) {                             /* 数が変わるときだけ作り直す */
     hl.innerHTML = '';
     for (i = 0; i < n; i++) hl.appendChild(document.createElement('i'));
   }
   for (i = 0; i < n; i++) {
     r = EF.rects[i]; d = kids[i];
-    d.className = r[4] ? 'cur' : '';
+    cls = r[4] ? 'cur' : '';
+    /* 置換される一致だけ琥珀（.tgt）。範囲は すべて置換 と同じ edRepRange() です */
+    if (EF.rg && r[5] >= EF.rg[0] && r[5] < EF.rg[1]) cls += (cls ? ' ' : '') + 'tgt';
+    d.className = cls;
     d.style.cssText = 'top:' + (r[0] - ta.scrollTop) + 'px;left:' + (r[1] - ta.scrollLeft) +
                       'px;height:' + r[2] + 'px;width:' + r[3] + 'px';
   }
@@ -980,15 +1058,46 @@ function edPad() {                                 /* バーを開いている�
     edOpen() ? (EDPAD0 + $('edfind').offsetHeight + 8) + 'px' : '';
   edHl();                                          /* 余白ぶん本文が動くので涂りも数え直す */
 }
+function edSetDir(d, save) {                       // 向きを記憶。ボタンにうすく囲いを付ける
+  EF.dir = d < 0 ? -1 : 1;
+  $('ed-next').classList.toggle('dir', EF.dir > 0);
+  $('ed-prev').classList.toggle('dir', EF.dir < 0);
+  if (save) queueSave('ed_find_dir', EF.dir);      /* 起動時の復元で保存はしない */
+}
 function edStep(d) {
+  if (!EF.live) {                                  // ここから検索開始（Enter か ▲▼）
+    EF.live = true;
+    /* 開始位置はキャレット。前回の一致が選択として残っていれば、そこから続きを
+       数えます（▼ で同じ一致を拾うと、押しても動かないように見えるので）。
+       索引がまだなら edRun の中で同じきまりで飛びます。 */
+    if (!EF.idx.length) { edRun(false); return; }
+    edGoto(edNearCaret(d >= 0 ? $('md').selectionEnd : $('md').selectionStart, d));
+    return;
+  }
   if (!EF.idx.length) { edRun(false); return; }
   edGoto(EF.at + d);
+}
+/* バーを閉じたまま次／前へ（スピードメニュー・F3）。このセッションに語が
+   無ければバーを開いて打ちもらします。涂りはバーが開いているときだけなので、
+   エディタ本来の選択で見せ、件数は下のステータスバーに出します。 */
+function edFollow(d) {
+  if (!edUsable()) { findAgain(d < 0); return; }
+  if (!$('ed-q').value) { edShow(); return; }
+  var ta = $('md');
+  EF.live = false; edRun(false);                   // 索引を作り直す（閉じているので涂らない）
+  if (!EF.idx.length) { msg('一致なし: ' + $('ed-q').value); return; }
+  EF.live = true;
+  /* 選択が前回の一致なら、その続きから（▼ で同じ場所に留まらないように） */
+  edGoto(edNearCaret(d >= 0 ? ta.selectionEnd : ta.selectionStart, d));
+  $('md').focus();                                 /* 選択をはっきり見せて、そのまま打てるように */
+  msg((EF.at + 1) + ' / ' + EF.idx.length + ' 件: ' + $('ed-q').value);
 }
 function edRep(on) {                               // 置換の行を出す / 隠す（▾ の向きも変える）
   $('edfind').classList.toggle('rep', on);
   $('ed-exp').textContent = on ? '▴' : '▾';
   $('ed-exp').title = on ? '置換の行を隠す' : '置換の行を出す（Ctrl+H）';
   edPad();                                         /* 行が増えたぶんバーが伸びるので余白も */
+  edRepRefresh();                                  /* 行を出した／隠したで琥珀も出す／消す */
 }
 function edShow(rep) {
   if (!edUsable()) { showFind(); return; }
@@ -1000,41 +1109,126 @@ function edShow(rep) {
   if (sel && sel.length <= 80 && sel.indexOf('\\n') < 0) $('ed-q').value = sel;   // 選んだ語をそのまま
   edPad();
   $('ed-q').focus(); $('ed-q').select();
+  /* ここでは検索を始めない。開始するのは Enter か ▲▼ を押したときだけ。
+     edRun は索引と件数だけ作って、涂りに現在地は出ません。 */
+  EF.live = false;
   edRun(false);
 }
 function edHide() {
+  var was = edOpen();
   $('edfind').classList.remove('on');
+  EF.live = false;                                 /* 閉じたら未開始に。語は次を開いたときのため残す */
   edPad();
   edHl();                                          // 涂りも消す
   edInfo('', false);
   var a = document.activeElement;
-  if (a === $('ed-q') || a === $('ed-r')) a.blur();
+  if (a === $('ed-q') || a === $('ed-r') || a === $('ed-x')) a.blur();
+  /* ✖ / Esc で閉じたら本文（エディタ）にフォーカスを戻します。
+     そのまま打ち直せ、↑↓ でもとの位置へ戻れます（閉じたあとフォーカスが
+     ボタンや body に残っていると、Ctrl+F がプレビュー側を開いてしまいます）。 */
+  if (was && edUsable()) $('md').focus();
 }
 function edReplace() {                             // 現在の一致を置換して次へ
   var q = $('ed-q').value;
   if (!q) return;
-  if (!EF.idx.length) { edRun(false); if (!EF.idx.length) return; }
+  /* 未開始（現在地なし）なら、キャレット位置から開始してから置き換えます */
+  if (EF.at < 0 || !EF.idx.length) {
+    edStep(EF.dir);
+    if (EF.at < 0 || !EF.idx.length) return;
+  }
   var ta = $('md'), r = $('ed-r').value, p = EF.idx[EF.at];
   uProgram(function () { ta.setRangeText(r, p, p + q.length, 'end'); });
   schedule(); caret();
   edRun(false, p + r.length);                      // 置換した語には戻らない
 }
+function edRepRange() {                            /* すべて置換が対象にする索引の範囲 [lo, hi) */
+  var ta = $('md'), n = EF.idx.length, a0 = EF.at, k, pos;
+  if (!n) return null;
+  if (!$('ed-from').checked) return [0, n];            /* チェックなし＝全か所 */
+  /* ✅ 現在位置から: 進行方向（EF.dir）側だけ。▼ なら現在地〜末尾、▲ なら先頭〜現在地で、
+     末尾から先頭には回り込みません。未開始（現在地が無い）ときはキャレットを基準にします。
+     このときジャンプはしません。 */
+  if (a0 < 0) {
+    pos = EF.dir >= 0 ? ta.selectionEnd : ta.selectionStart;
+    a0 = -1;
+    if (EF.dir >= 0) {
+      for (k = 0; k < n; k++) { if (EF.idx[k] >= pos) { a0 = k; break; } }
+    } else {
+      for (k = n - 1; k >= 0; k--) { if (EF.idx[k] < pos) { a0 = k; break; } }
+    }
+    if (a0 < 0) return null;                           /* 進行方向に一致なし */
+  }
+  return EF.dir < 0 ? [0, a0 + 1] : [a0, n];
+}
+function edRepTgt() {                              /* 置換の行が開いているときだけ範囲を返す */
+  if (!edOpen() || !$('edfind').classList.contains('rep') || !$('ed-q').value) return null;
+  return edRepRange();
+}
+function edRepRefresh() {                          /* はかり直さず、涂りの色だけ塗り替える */
+  EF.rg = edRepTgt();
+  edHlMove();
+}
 function edReplaceAll() {                          // すべて置換は 1 回の undo で戻せる
   var ta = $('md'), q = $('ed-q').value, r = $('ed-r').value;
   if (!q) return;
   if (!EF.idx.length) { edRun(false); if (!EF.idx.length) return; }
-  var n = EF.idx.length, whole = ta.value.split(q).join(r);
-  uProgram(function () { ta.value = whole; });
-  schedule(); caret();
-  edRun(false, 0);
-  msg(n + ' か所を置換しました');
+  /* 索引（EF.idx）どおりに置き換えます。以前は split(q).join(r) で全文をやって
+     いて、それだと a/A を区別しない既定で Needle のような大文字混じりの一致が
+     置き換わらず残り、「件数は 4 なのに 3 か所しか変わらない（最後が取り残される）」
+     になっていました。語 ON では逆に、数えていない単語の途中まで書き換えます。
+     どちらもあり得るのは、見ている索引と実際の置換が別物だったからなので、
+     ここは索引を通します（重なった一致は数えないので、from を超えたら飛ばします）。 */
+  /* ✅ 現在位置から: チェックが入っていたら、進行方向（EF.dir）側の範囲だけ置き換えます。
+     ▼ なら現在地〜末尾、▲ なら先頭〜現在地で、**末尾から先頭には回り込みません**。
+     未開始（現在地が無い）ときはキャレットを基準にします。このときジャンプはしません。
+     基準より先に（前に）一致が無ければ、何もしません（空の undo を残さないため）。 */
+  var v = ta.value, parts = [], from = 0, i, p, n = 0;
+  var out = 0, ls = -1;                             /* out = 新しい本文の長さ、ls = 直前の置換の新位置 */
+  var lim = $('ed-from').checked, rg = edRepRange();
+  /* 範囲は涂り（琥珀）とまったく同じ edRepRange()。だから、塗れているぶんだけが変わります。
+     範囲がからっぽのときは何も触りません（空の undo を残さないため）。 */
+  if (!rg) {
+    if (lim) msg('現在位置より' + (EF.dir < 0 ? '前' : '先') + 'に一致はありません');
+    return;
+  }
+  var lo = rg[0], hi = rg[1];
+  for (i = lo; i < hi; i++) {
+    p = EF.idx[i];
+    if (p < from) continue;
+    parts.push(v.slice(from, p), r);
+    /* 新しい本文では置換語がどこへ出るか。置き換えるたびに数えて、いちばん最後の場所を覚えます。 */
+    ls = out + (p - from);
+    out = ls + r.length;
+    from = p + q.length;
+    n++;
+  }
+  parts.push(v.slice(from));
+  uProgram(function () { ta.value = parts.join(''); });
+  schedule();
+  /* キャレットは 置き換えた最後の項目のエッジ で停止させます。
+       ▼（前方置換）なら置換語のうしろ  … abc|
+       ▲（後方置換）なら置換語のまえ  … |abc
+     ここを先頭（や末尾）の一致へ巻き戻すと、どこまで置換が完了したのか分からなくなるので。 */
+  var cp = n > 0 ? (EF.dir < 0 ? ls : ls + r.length) : -1;
+  if (cp >= 0) { ta.setSelectionRange(cp, cp); edReveal(); }
+  caret();
+  /* ここから先は「停止」です。涂りの現在地（濃い青＋囲い）は付けません。
+     置き換えの終わりはキャレットそのものなので、よその一致を現在地にしてしまうと
+     どこまで終わったのか分からなくなります。▲▼ はこのキャレットから続きを探します。 */
+  EF.live = false;
+  edRun(true, undefined, true);                    /* 索引と件数だけ作り直す（現在地へ跳ばさない） */
+  msg(n + ' か所を置換しました' +
+      (lim ? '（現在位置から' + (EF.dir < 0 ? ' 前へ）' : ' 次へ）') : ''));
 }
 $('ed-q').addEventListener('input', function () {
   clearTimeout(EF.timer);
-  EF.timer = setTimeout(function () { edRun(false); }, 120);
+  /* 打っただけでは検索を始めません（キャレットを動かしません）。
+     件数と淡い涂りだけその場で塗り直し、開始は Enter か ▲▼ のときです。 */
+  EF.timer = setTimeout(function () { EF.live = false; edRun(false); }, 120);
 });
 $('ed-q').addEventListener('keydown', function (e) {
-  if (e.key === 'Enter') { e.preventDefault(); edStep(e.shiftKey ? -1 : 1); }
+  /* Enter は記憶した向きへ（Shift で逆）。向きを変えるのは ▲▼ ボタンです。 */
+  if (e.key === 'Enter') { e.preventDefault(); edStep(e.shiftKey ? -EF.dir : EF.dir); }
   else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); edHide(); }
 });
 $('ed-r').addEventListener('keydown', function (e) {
@@ -1059,12 +1253,35 @@ $('ed-case').onclick = function () {
   queueSave('ed_find_case', EF.cs);
   edRun(true);
 };
-$('ed-prev').onclick = function () { edStep(-1); };
-$('ed-next').onclick = function () { edStep(1); };
+/* 語: 単語単位でマッチ。押したらその場で絞り込み直し、ON は設定に保存します。
+     索引を作り直すだけなので、涂り・件数・▲▼・置換はそのまま追随します。 */
+$('ed-word').onclick = function () {
+  EF.ww = !EF.ww;
+  this.classList.toggle('on', EF.ww);
+  queueSave('ed_find_word', EF.ww);
+  edRun(true);
+};
+$('ed-prev').onclick = function () { edSetDir(-1, 1); edStep(-1); };
+$('ed-next').onclick = function () { edSetDir(1, 1); edStep(1); };
 $('ed-x').onclick = edHide;
 $('ed-do').onclick = function () { edReplace(); };
 $('ed-all').onclick = edReplaceAll;
+/* ✅ 現在位置から: ON にすると すべて置換 が進行方向側だけになります（周回しない）。
+     置き換えの規則を変えるのは edReplaceAll の 1 箇所だけで、涂り・件数は影響しません。
+     ON は ed_find_from に保存して次回も引き継ぎます。 */
+$('ed-from').onchange = function () {
+  $('ed-from-l').classList.toggle('on', this.checked);
+  queueSave('ed_find_from', this.checked);
+  edRepRefresh();                                  /* 今から置換われる範囲をすぐ見せる */
+};
 $('md').addEventListener('scroll', edHlMove);       // 涂りは本文に張り付いたまま
+/* ✅ 現在位置から ON でまだ検索していないとき、置換対象はキャレットより先（前）なので、
+   キャレットを動かしたら色もそちらへ移します。既存の矩形のクラスだけ塗り替えるので軽く、
+   測りはやりません。開始後（現在地あり）はキャレットと無関係なので走りません。 */
+document.addEventListener('selectionchange', function () {
+  if (edOpen() && $('edfind').classList.contains('rep') &&
+      $('ed-from').checked && EF.at < 0) edRepRefresh();
+});
 $('md').addEventListener('input', function () {    // 打ち込みで位置がずれるので数え直す
   if (edOpen()) { clearTimeout(EF.timer); EF.timer = setTimeout(function () { edRun(true, undefined, true); }, 220); }
 });
@@ -1147,10 +1364,15 @@ function showFind() {
   findRun(false);
 }
 function hideFind() {
+  var was = findOpen();
   $('find').classList.remove('on');
   findClear();
   findInfo('', false);
-  if (document.activeElement === $('find-q')) document.activeElement.blur();
+  var a = document.activeElement;
+  if (a === $('find-q') || a === $('find-x')) a.blur();
+  /* 閉じたらプレビュー面にフォーカスを移します（スクロールするのはこの面なので、
+     閉じたあとそのまま ↑↓ / PageUp・Down / F3 が効きます）。位置は動かしません。 */
+  if (was) $('preview-wrap').focus({ preventScroll: true });
 }
 function findStep(d) {
   if (!F.hits.length) { findRun(false); return; }
@@ -1192,6 +1414,11 @@ function applyFind() {                                /* 起動時：保存さ�
   $('find-case').classList.toggle('on', F.cs);
   EF.cs = !!S.settings.ed_find_case;                 /* エディタ側の a/A は別々に覚える */
   $('ed-case').classList.toggle('on', EF.cs);
+  EF.ww = !!S.settings.ed_find_word;                 /* 語（単語マッチ）もエディタだけ */
+  $('ed-word').classList.toggle('on', EF.ww);
+  edSetDir(S.settings.ed_find_dir === -1 ? -1 : 1);   /* 向き（▼/▲）も前回のを。既定は次へ */
+  $('ed-from').checked = !!S.settings.ed_find_from;   /* ✅ 現在位置から */
+  $('ed-from-l').classList.toggle('on', $('ed-from').checked);
   applyAll();
 }
 
@@ -1317,6 +1544,7 @@ $('ctx').addEventListener('mousedown', function (e) {
   ctxHide();
   if (ctxOn === 'pv') {
     if (act === 'find') { showFind(); return; }
+    if (act === 'findnext') { findAgain(e.shiftKey); return; }
     if (act === 'copy') { ctxCopyText(String(window.getSelection())); }
     else if (act === 'all') { var r = document.createRange(); r.selectNodeContents($('preview'));
                               var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
@@ -1324,6 +1552,8 @@ $('ctx').addEventListener('mousedown', function (e) {
   }
   if (act === 'findmd') { edShow(); return; }        // エディタ側の検索・置換（上のバー）
   if (act === 'repl') { edShow(true); return; }
+  /* 次を検索：バーを閉じていても、このセッションの語でキャレットを追う */
+  if (act === 'findnext') { edFollow(e.shiftKey ? -EF.dir : EF.dir); return; }
   md.focus();
   if (act === 'undo') { uUndo(); }
   else if (act === 'redo') { uRedo(); }
