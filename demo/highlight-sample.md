@@ -1,12 +1,12 @@
-# 構文強調表示のサンプル（32 言語）
+# 構文強調表示のサンプル（33 言語）
 
-フェンスに書ける言語名: `bat` / `sh` / `json` / `ini` / `python` / `powershell` /
+フェンスに書ける言語名: `bat` / `sh` / `bash` / `json` / `ini` / `python` / `powershell` /
 `typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` /
 `php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `sql` / `makefile` / `scala`
 
 変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。
 同じ内容を HTML 側 (`highlight-demo.html`) で色付き表示しています。
-（exe 内蔵は `bat` / `sh` / `json` / `ini` / `powershell` の 5 つだけ。それ以外は同梱の
+（exe 内蔵は `bat` / `sh` / `bash` / `json` / `ini` / `powershell` の 6 つだけ。それ以外は同梱の
 `md2html-viewer\highlight.js` 側に入っていて、そのファイルを書き換えれば再ビルド不要で増やせます）
 
 ## バッチファイル
@@ -63,6 +63,38 @@ if [ "$count" -eq 0 ]; then
 fi
 
 echo "done: $count files -> $OUT"
+```
+
+## Bash
+
+```bash
+#!/usr/bin/env bash
+# ビルド -> 配置の一連（コマンド置換・[[ ]]・declare・trap の確認用）
+set -euo pipefail
+IFS=$'\n\t'
+
+readonly BUILD_DIR="$PWD/build"
+readonly VERSION="$(git describe --tags)"
+declare -A TARGETS=([cli]=md2html.py [viewer]=mdviewer.py)
+trap 'echo "failed at line $LINENO" >&2' ERR
+
+build() {
+  local name="$1" src="${TARGETS[$name]}"
+  printf '%-8s <- %s\n' "$name" "$src"
+  python -m py_compile "$src"
+}
+
+for name in "${!TARGETS[@]}"; do
+  if [[ -f "${TARGETS[$name]}" ]]; then
+    build "$name"
+  else
+    echo "missing: ${TARGETS[$name]}" >&2
+    exit 1
+  fi
+done
+
+source ./env.sh
+echo "ok: $(ls -1 "$BUILD_DIR" | wc -l) files"
 ```
 
 ## JSON

@@ -155,7 +155,7 @@ THEME_HEAD = """<script>
 THEME_BTN = '<button class="md-theme" aria-pressed="false" title="ダーク表示にする">🌙</button>'
 
 # ===========================================================================
-# 構文強調表示（bat / sh / json / ini / python）
+# 構文強調表示（bat / sh / bash / json / ini / powershell）
 #   HTML 出力にもビューアにも同じものを入れる（一元管理）。
 #   on / off は <html data-hl="off"> で決める。JS は自分で <span> を組み直すので、
 #   加工前の文字列を dataset.raw に取っておいて off のときに戻せる。
@@ -201,6 +201,16 @@ var HL_RULES = {
     ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
     // 素の識別子。これを最後に食わせないと、1 文字ずつ進んだ地点で
     // main の末尾 "in" や done の途中がキーワードに化ける
+    ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+  ],
+  bash: [
+    ['c', /^#[^\n]*/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    // $( … ) のコマンド置換も変数に含める（sh 側は $name まで）
+    ['v', /^\$\{[^}]*\}|^\$\([^)]*\)|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
+    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break|declare|typeset|readonly|unset|source|alias|unalias|shift|trap|select|coproc|eval|printf|test|time)\b/],
+    // [[ ]] は bash 固有の語（sh 側は角括弧を塗らない）
+    ['k', /^\[\[|^\]\]/],
     ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
   ],
   json: [
@@ -351,7 +361,7 @@ if (document.readyState === 'loading') {
 #   highlight.js は 20 言語分で 25 KB 近いので、そのまま全言語を HTML に埋めると
 #   コードが少し有るだけの文書まで重くなる。md 側で ```python 等に使われた言語名を
 #   数え上げ、その言語（と別名の参照先）に関係する規則塊だけを残す。
-#     ・内蔵（5 言語）を使うときは 5 言語分より大きくならない
+#     ・内蔵（6 言語）を使うときは 6 言語分より大きくならない
 #     ・ハイライト OFF（--no-highlight / 🎨 強調 OFF）なら CSS+JS とも付けない
 #   ビューアのプレビューは、打ち込み中に新しい言語が増えるので**絞らない**（build_html 側）。
 # ---------------------------------------------------------------------------
@@ -585,7 +595,7 @@ def main(argv=None):
     p.add_argument("--no-highlight", action="store_true",
                    help="コードの構文強調表示（CSS+JS）を付けない。HTML が小さくなる")
     p.add_argument("--hl-js", metavar="PATH",
-                   help="内蔵の強調表示スクリプト（bat / sh / json / ini / powershell）の代わりに"
+                   help="内蔵の強調表示スクリプト（bat / sh / bash / json / ini / powershell）の代わりに"
                         "読み込む JS ファイル（md2html-viewer\\highlight.js など。他の言語も塗れる）")
     p.add_argument("--hl-full", action="store_true",
                    help="強調表示の規則を全言語ぶん埋め込む（既定は .md で使っている言語だけ）")
@@ -611,7 +621,7 @@ def main(argv=None):
         result = body
     else:
         # 強調表示:既定 ON。--no-highlight で CSS+JS を丸ごと外すと HTML が軽くなる。
-        # --hl-js を付けた場合は、内蔵（5 言語）の代わりにそのファイル（言語を増やせる highlight.js）を埋め込む。
+        # --hl-js を付けた場合は、内蔵（6 言語）の代わりにそのファイル（言語を増やせる highlight.js）を埋め込む。
         # 既定では、この .md で実際に使っている言語の規則だけを残して軽くする（--hl-full で全言語）。
         hl_css = "" if a.no_highlight else HL_CSS
         if a.no_highlight:

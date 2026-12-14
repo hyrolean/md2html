@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>構文強調表示のサンプル（32 言語）</title>
+<title>構文強調表示のサンプル（33 言語）</title>
 
 <style>
 :root {
@@ -114,13 +114,13 @@ pre code .n { color:#e0b070; }
 <body>
 
 <main>
-<h1>構文強調表示のサンプル（32 言語）</h1>
-<p>フェンスに書ける言語名: <code>bat</code> / <code>sh</code> / <code>json</code> / <code>ini</code> / <code>python</code> / <code>powershell</code> /</p>
+<h1>構文強調表示のサンプル（33 言語）</h1>
+<p>フェンスに書ける言語名: <code>bat</code> / <code>sh</code> / <code>bash</code> / <code>json</code> / <code>ini</code> / <code>python</code> / <code>powershell</code> /</p>
 <p><code>typescript</code> / <code>javascript</code> / <code>java</code> / <code>csharp</code> / <code>pascal</code> / <code>go</code> / <code>ruby</code> / <code>perl</code> /</p>
 <p><code>php</code> / <code>cobol</code> / <code>vb</code> / <code>plsql</code> / <code>c</code> / <code>cpp</code> / <code>xml</code>（<code>html</code>）/ <code>rust</code> / <code>kotlin</code> / <code>haskell</code> / <code>r</code> / <code>zig</code> / <code>lisp</code> / <code>fortran</code> / <code>sql</code> / <code>makefile</code> / <code>scala</code></p>
 <p>変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。</p>
 <p>同じ内容を HTML 側 (<code>highlight-demo.html</code>) で色付き表示しています。</p>
-<p>（exe 内蔵は <code>bat</code> / <code>sh</code> / <code>json</code> / <code>ini</code> / <code>powershell</code> の 5 つだけ。それ以外は同梱の</p>
+<p>（exe 内蔵は <code>bat</code> / <code>sh</code> / <code>bash</code> / <code>json</code> / <code>ini</code> / <code>powershell</code> の 6 つだけ。それ以外は同梱の</p>
 <p><code>md2html-viewer\highlight.js</code> 側に入っていて、そのファイルを書き換えれば再ビルド不要で増やせます）</p>
 <h2>バッチファイル</h2>
 <pre><code class="language-bat">@echo off
@@ -170,6 +170,34 @@ if [ "$count" -eq 0 ]; then
 fi
 
 echo "done: $count files -&gt; $OUT"</code></pre>
+<h2>Bash</h2>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# ビルド -&gt; 配置の一連（コマンド置換・[[ ]]・declare・trap の確認用）
+set -euo pipefail
+IFS=$'\n\t'
+
+readonly BUILD_DIR="$PWD/build"
+readonly VERSION="$(git describe --tags)"
+declare -A TARGETS=([cli]=md2html.py [viewer]=mdviewer.py)
+trap 'echo "failed at line $LINENO" &gt;&amp;2' ERR
+
+build() {
+  local name="$1" src="${TARGETS[$name]}"
+  printf '%-8s &lt;- %s\n' "$name" "$src"
+  python -m py_compile "$src"
+}
+
+for name in "${!TARGETS[@]}"; do
+  if [[ -f "${TARGETS[$name]}" ]]; then
+    build "$name"
+  else
+    echo "missing: ${TARGETS[$name]}" &gt;&amp;2
+    exit 1
+  fi
+done
+
+source ./env.sh
+echo "ok: $(ls -1 "$BUILD_DIR" | wc -l) files"</code></pre>
 <h2>JSON</h2>
 <pre><code class="language-json">{
   "theme": "auto",
@@ -1132,6 +1160,16 @@ var HL_RULES = {
     ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break)\b/],
     // 素の識別子。これを最後に食わせないと、1 文字ずつ進んだ地点で
     // main の末尾 "in" や done の途中がキーワードに化ける
+    ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+  ],
+  bash: [
+    ['c', /^#[^\n]*/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    // $( … ) のコマンド置換も変数に含める（sh 側は $name まで）
+    ['v', /^\$\{[^}]*\}|^\$\([^)]*\)|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
+    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break|declare|typeset|readonly|unset|source|alias|unalias|shift|trap|select|coproc|eval|printf|test|time)\b/],
+    // [[ ]] は bash 固有の語（sh 側は角括弧を塗らない）
+    ['k', /^\[\[|^\]\]/],
     ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
   ],
   json: [
