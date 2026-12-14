@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from md2html import CSS, HL_CSS, HL_JS, convert, hl_prune, used_langs  # noqa: E402
 
 APP_NAME = "md2html-viewer"
-APP_VERSION = "0.3.0"     # version_info.txt の FileVersion / ProductVersion と揃える
+APP_VERSION = "0.3.1"     # version_info.txt の FileVersion / ProductVersion と揃える
 # pywebview 6 の parse_file_type は "説明 (*.a;*.b)" 形式のみ可（"説明|*.a" 形式は不可）
 FILE_TYPES = ["Markdown (*.md;*.markdown;*.mdown;*.txt)",
               "すべてのファイル (*.*)"]

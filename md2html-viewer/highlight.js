@@ -5,7 +5,7 @@
                  csharp(cs, c#) / pascal(pas, delphi) / go / ruby(rb) / perl(pl) /
                  php / cobol(cob) / vb(vba, vbscript, vbs, vbnet, basic) /
                  plsql(sql, pls, oracle) / c / cpp(c++, cc, cxx, h, hpp, hh) /
-                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / sql(mysql, postgres, sqlite) / makefile(make, mk, mak)
+                 xml(html, htm, xhtml, svg) / rust(rs) / kotlin(kt) / haskell(hs) / r(rscript, R) / zig / lisp(cl, elisp) / fortran(f90, f95, for) / sql(mysql, postgres, sqlite) / makefile(make, mk, mak) / scala(sc, sbt)
    ------------------------------------------------------------
    このファイルを編集するだけで、**exe をビルドし直さなくても**色や規則が変わります
    （描画のたびにこのファイルを読み直すので、アプリの**再起動は不要**）。
@@ -536,6 +536,25 @@ HL_RULES.makefile = [
   ['n', /^(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)(?![A-Za-z0-9_.])/]
 ];
 
+/* Scala：コメント（2 斜線・ブロックコメント・Scaladoc）→ 文字列（3 重クォートと補間 `s"…"` を先に）→ char →
+   アノテーション → 型 → 組み込み（コレクション操作）→ キーワード（Scala 3 の `given` /
+   `extension` / `enum` も）→ 数値（16 進・アンダースコア・L/F/D サフィックス）→ 素の識別子。
+   記号演算子（`=>` `<-` `::` `++` `<:`）や `_` は規則の外＝そのまま素通し。
+   Scala のブロックコメントはネストする方言だが、ここでは他言語と同じく
+   「最初の終端で閉じる」で揃えている（実務のフェンスではほぼ使われない）。 */
+HL_RULES.scala = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['s', /^"""[\s\S]*?"""/],
+  ['s', /^(?:s|f|raw)"(?:[^"\\]|\\.)*"/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'/],
+  ['v', /^@[A-Za-z_][A-Za-z0-9_]*/],
+  ['v', /^(?:Int|Long|Short|Byte|Float|Double|Boolean|Char|Unit|String|Any|AnyRef|AnyVal|Nothing|Symbol|List|Nil|Seq|LinearSeq|IndexedSeq|Vector|Array|Set|SortedSet|Map|SortedMap|HashMap|Tuple[1-6]|Option|Some|None|Either|Left|Right|Try|Success|Failure|Future|Promise|Iterable|Iterator|Stream|LazyList|Function[0-9]|PartialFunction|BigDecimal|BigInt|Exception|Throwable|Ordering|Order|Comparable)\b/],
+  ['v', /^(?:println|print|printf|readLine|readInt|toString|toInt|toLong|toDouble|toChar|toUpperCase|toLowerCase|toList|toSeq|toVector|toSet|toMap|toArray|mkString|map|flatMap|filter|filterNot|withFilter|foreach|reduce|reduceLeft|foldLeft|foldRight|scanLeft|aggregate|sum|product|take|takeWhile|drop|dropWhile|slice|zip|unzip|sorted|sortBy|sortWith|groupBy|partition|collect|collectFirst|exists|forall|find|count|head|headOption|tail|init|last|lastOption|isEmpty|nonEmpty|size|length|apply|updated|getOrElse|orElse|isDefined|flatten|distinct|reverse|await|result|success|failure|recover|andThen)\b/],
+  ['k', /^(?:package|import|export|class|trait|object|case|extends|with|new|def|val|var|lazy|if|else|while|do|for|in|until|yield|match|return|try|catch|finally|throw|sealed|abstract|final|override|implicit|private|protected|local|this|super|null|true|false|type|forSome|given|using|extension|enum|derives|inline|opaque|infix|open|then|end)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?[LlFfDd]?)(?![A-Za-z0-9_.])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+];
+
 /* フェンスに書かれやすい別名 */
 HL_RULES.html = HL_RULES.xml;
 HL_RULES.htm = HL_RULES.xml;
@@ -556,3 +575,5 @@ HL_RULES['for'] = HL_RULES.fortran;
 HL_RULES.make = HL_RULES.makefile;
 HL_RULES.mk = HL_RULES.makefile;
 HL_RULES.mak = HL_RULES.makefile;
+HL_RULES.sc = HL_RULES.scala;
+HL_RULES.sbt = HL_RULES.scala;
