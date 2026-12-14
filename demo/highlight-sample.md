@@ -1,8 +1,8 @@
-# 構文強調表示のサンプル（31 言語）
+# 構文強調表示のサンプル（32 言語）
 
 フェンスに書ける言語名: `bat` / `sh` / `json` / `ini` / `python` / `powershell` /
 `typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` /
-`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `sql` / `makefile`
+`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `sql` / `makefile` / `scala`
 
 変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。
 同じ内容を HTML 側 (`highlight-demo.html`) で色付き表示しています。
@@ -1055,3 +1055,52 @@ EXE =
 endif
 ```
 
+## Scala
+
+```scala
+// 行コメントと /* ブロックコメント */
+/** Scaladoc：オブジェクトの説明 */
+package demo
+
+import scala.concurrent.Future
+import scala.concurrent.ExecutionContext.Implicits.global
+
+sealed trait Shape
+case class Circle(r: Double) extends Shape
+case class Rect(w: Double, h: Double) extends Shape
+
+object Stats {
+  private val names: List[String] = List("alpha", "beta", "gamma")
+
+  @scala.annotation.tailrec
+  def loop(xs: List[Int], acc: Int = 0): Int = xs match {
+    case Nil      => acc
+    case x :: rest if x > 0 => loop(rest, acc + x)
+    case _ :: rest          => loop(rest, acc)
+  }
+
+  def report(prefix: String, n: Int = 3): Future[String] = {
+    val raw = "tab\t区切り\\パス"
+    val tri = """
+      |raw 文字列（補間も効く）: ${names.size} 件
+      |""".stripMargin
+    val fmt = f"$prefix%-8s = $n%03d"
+    val ws  = s"16 進 0xFF_FF と 1_000_000L、1.5f、2.0d"
+    Future { (names.take(n).map(_.toUpperCase) :+ fmt).mkString(",") }
+  }
+
+  def areas(shapes: Seq[Shape]): Map[String, Double] =
+    shapes.map {
+      case Circle(r)       -> "circle" -> math.Pi * r * r
+      case Rect(w, h)      -> "rect"   -> w * h
+    }.groupBy(_._1).map { case (k, vs) => k -> vs.map(_._2).sum }
+
+  // Scala 3：extension / given / enum
+  extension (s: String) def shout: String = s.toUpperCase + "!"
+
+  enum Color:
+    case Red, Green, Blue
+
+  given ordering: Ordering[Int] = Ordering.Int.reverse
+}
+```
