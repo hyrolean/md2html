@@ -64,11 +64,11 @@ def settings_path():
 # 構文強調表示
 #   ・規則と CSS/JS の本体は md2html.py（HL_CSS / HL_JS）。ビューアと HTML 出力で
 #     二重管理にならないように、ここでは読むだけにしている。
-#     内蔵しているのは bat / sh / json / ini / powershell の 5 言語だけ。
+#     内蔵しているのは bat / sh / bash / json / ini / powershell の 6 言語だけ。
 #   ・exe と同じフォルダに highlight.css / highlight.js を置くと、起動時にそれを読み
 #    に行って**上書き**します（再ビルド不要）。
 #     highlight.js は内蔵規則をまるごと置き換えるので、実配布の highlight.js には
-#     上の 5 言語 + python / typescript / javascript / java / csharp / pascal / go /
+#     上の 6 言語 + python / typescript / javascript / java / csharp / pascal / go /
 #     ruby / perl / php / cobol / vb / plsql / c / cpp を全部書き込んであります。
 #   ・JS は #preview を MutationObserver で見ているので、打ち込み後の再描画でも効きます。
 #   ・on / off は <html data-hl> と window.mdhl.on()/off() で切り替える。

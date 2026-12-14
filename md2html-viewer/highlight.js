@@ -40,6 +40,16 @@ var HL_RULES = {
     // main の末尾 "in" や done の途中がキーワードに化ける
     ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
   ],
+  bash: [
+    ['c', /^#[^\n]*/],
+    ['s', /^"[^"]*"|^'[^']*'/],
+    // $( … ) のコマンド置換も変数に含める（sh 側は $name まで）
+    ['v', /^\$\{[^}]*\}|^\$\([^)]*\)|^\$[A-Za-z_][A-Za-z0-9_]*|^\$[-?#$!0-9]/],
+    ['k', /^(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|local|export|set|echo|exit|return|continue|break|declare|typeset|readonly|unset|source|alias|unalias|shift|trap|select|coproc|eval|printf|test|time)\b/],
+    // [[ ]] は bash 固有の語（sh 側は角括弧を塗らない）
+    ['k', /^\[\[|^\]\]/],
+    ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
+  ],
   json: [
     ['c', /^\/\*[\s\S]*?\*\/|^\/\/[^\n]*/],
     ['k', /^"[^"]*"(?=\s*:)/],

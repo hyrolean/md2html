@@ -28,7 +28,7 @@ DOCS = [
 # href="setup.md" → href="setup.html"（外部 URL・アンカー・mailto は触らない）
 LINK = re.compile(r'(href=")(?!https?:|#|mailto:)([^"<>]*?)\.md(")')
 
-# 強調表示スクリプト（全言語入り）。無いときは md2html.py の内蔵（5 言語）で生成する
+# 強調表示スクリプト（全言語入り）。無いときは md2html.py の内蔵（6 言語）で生成する
 HLJS = os.path.join("md2html-viewer", "highlight.js")
 
 
@@ -39,7 +39,7 @@ def main():
         if not os.path.exists(src):
             print("スキップ（見つからず）: %s" % src)
             continue
-        # md2html.py 本体の内蔵は 5 言語（bat / sh / json / ini / powershell）だけ。
+        # md2html.py 本体の内蔵は 6 言語（bat / sh / bash / json / ini / powershell）だけ。
         # ドキュメントには言語を増やせる highlight.js を埋め込んで、全言語で描画する。
         cmd = [py, "md2html.py", src, dst]
         if os.path.exists(HLJS):
