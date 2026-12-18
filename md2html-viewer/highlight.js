@@ -565,6 +565,66 @@ HL_RULES.scala = [
   ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
 ];
 
+/* Swift：コメント（2 斜線・ブロック）→ 文字列（複数行の 3 重クォートと補間 `\( … )` を先に）→ char →
+   アトリビュート（`@objc` / `@IBOutlet` / `@available`）→ 型（Swift 標準と Foundation / UIKit の常见名）→
+   組み込み（`print` とコレクション操作）→ キーワード（`guard` / `defer` / `async` / `await` / `some` など）→
+   `#available` のようなコンパイラディレクティブ → 数値（16 進・8 進・2 進・アンダースコア・指数）。
+   演算子（`?.` `??` `..<` `->` `<-`）と `_` は規則の外＝そのまま素通し。
+   Swift のブロックコメントはネストするが、ここでは他言語と同じく最初の終端で閉じる。 */
+HL_RULES.swift = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['s', /^"""[\s\S]*?"""/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)'/],
+  ['v', /^@[A-Za-z_][A-Za-z0-9_]*/],
+  ['v', /^#(?:available|compilerDirective|selector|objc|keyPath|warn|error|file|line|function|filePath|available)\b/],
+  ['v', /^(?:Int|Int8|Int16|Int32|Int64|UInt|UInt8|UInt16|UInt32|UInt64|Double|Float|CGFloat|Bool|String|Character|Substring|Array|Dictionary|Set|Optional|Any|AnyObject|Void|Never|Tuple|Data|Date|URL|UUID|Notification|NotificationCenter|NSObject|NSString|NSArray|NSDictionary|NSError|ViewController|UIViewController|UIView|UILabel|UIButton|UITextField|UITableView|UICollectionView|SwiftUI|View|ObservableObject|Published|State|Binding|Environment|Result|Error|Comparable|Equatable|Hashable|Codable|Encodable|Decodable|Identifiable|Sequence|Collection|IteratorProtocol|OptionalProtocol)\b/],
+  ['v', /^(?:print|debugPrint|dump|map|flatMap|compactMap|filter|reduce|sorted|reversed|prefix|suffix|dropFirst|dropLast|first|last|contains|joined|enumerated|forEach|append|insert|remove|removeAll|formUnion|sortedByCount|count|isEmpty|appendInterpolation|decode|encode)\b/],
+  ['k', /^(?:associatedtype|class|deinit|enum|extension|fileprivate|func|import|init|inout|internal|let|open|operator|private|precedencegroup|protocol|public|rethrows|static|struct|subscript|typealias|var|break|case|catch|continue|default|defer|do|else|fallthrough|for|guard|if|in|repeat|return|switch|where|while|as|Any|false|is|nil|self|Self|super|throw|throws|try|catch|async|await|some|any|lazy|weak|unowned|final|override|mutating|nonmutating|convenience|required|dynamic|willSet|didSet|get|set|init|deref|isolated|nonisolated|package|macro|consume|copy|yield|then)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)\b/]
+];
+
+/* YAML：コメント（#）→ 文書区切り（---）→ アンカー・エイリアス・タグ（&x *x !!str）→
+   キー（行頭の `name:` とクォート付きキー。`http://` のように値の中のコロンは取らない）→
+   文字列 → 真偽と null → 数値（16 進・指数・Duration 風のサフィックス）→ 素の語。
+   ブロックスカラー（`|` と `>`）の中の本文はそのまま（色を付けると読みにくくなる）。 */
+HL_RULES.yaml = [
+  ['c', /^#[^\n]*/],
+  ['k', /^---+|^\.\.\.+/],
+  ['v', /^&[A-Za-z0-9_.-]+|^\*[A-Za-z0-9_.-]+|^!!?[A-Za-z_][A-Za-z0-9_.-]*/],
+  ['k', /^"[^"\n]*"(?=\s*:)|^'[^'\n]*'(?=\s*:)/],
+  ['k', /^[A-Za-z_$][A-Za-z0-9_.$-]*(?=\s*:(?:\s|$))/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'[^'\n]*'|^`[^`\n]*`/],
+  ['v', /^(?:true|True|TRUE|false|False|FALSE|null|Null|NULL|~)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+|[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![A-Za-z0-9_.-])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_.$-]*/]
+];
+
+/* diff（ unified / git の patch ）：1 行をまとめて塗る。
+   行頭が + の行＝追加（文字列色）、- の行＝削除（変数色）、@@ … @@ のハンクヘッダ、
+   diff / index / --- / +++ のファイルヘッダ、残りは文脈行。
+   行頭以外に + や - が来ても触らない（1 行ずつ進めるので位置は必ず行頭になる）。 */
+HL_RULES.diff = [
+  ['k', /^@@[^\n]*\n?/],
+  ['k', /^(?:diff --git |index [0-9a-f]{6,}|new file mode|deleted file mode|old mode|new mode|similarity index|rename from |rename to |copy from |copy to )[^\n]*\n?/],
+  ['k', /^(?:---|\+\+\+)[^\n]*\n/],
+  ['s', /^\+[^\n]*\n?/],
+  ['v', /^-[^\n]*\n?/],
+  ['c', /^![^\n]*\n?/],
+  ['p', /^[^\n]*\n?/]
+];
+
+/* Lua：コメント（2 斜線と --[[ ]] のブロック）→ 文字列（ダブル／シングルと [[ ]]）→
+   組み込み（print / pairs / require / table.insert / string.format など）→
+   キーワード（function / end / then / elseif / until / local / nil / self …）→
+   数値（16 進・指数・16 進小数）→ 素の識別子。 */
+HL_RULES.lua = [
+  ['c', /^--[[[\s\S]*?--\]|^--[^\n]*/],
+  ['s', /^\[\[[\s\S]*?\]\]|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)'/],
+  ['v', /^(?:print|printf|type|tostring|tonumber|error|assert|pcall|xpcall|select|unpack|rawget|rawset|rawequal|rawlen|setmetatable|getmetatable|require|pairs|ipairs|next|open|close|read|write|lines|gsub|gsubn|match|find|rep|format|upper|lower|sub|byte|char|len|insert|remove|concat|sort|pack|unpackn|string|table|math|io|os|coroutine|bit|utf8|bit32)\b/],
+  ['k', /^(?:function|end|if|then|elseif|else|for|in|do|while|repeat|until|return|break|goto|local|and|or|not|nil|true|false|self)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?(?:[pP][-+]?\d+)?|\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/]
+];
+
 /* フェンスに書かれやすい別名 */
 HL_RULES.html = HL_RULES.xml;
 HL_RULES.htm = HL_RULES.xml;
@@ -587,3 +647,16 @@ HL_RULES.mk = HL_RULES.makefile;
 HL_RULES.mak = HL_RULES.makefile;
 HL_RULES.sc = HL_RULES.scala;
 HL_RULES.sbt = HL_RULES.scala;
+
+/* フェンスに書きがちだが規則本体が無い名前（既存規則の別名） */
+HL_RULES.py = HL_RULES.python;
+HL_RULES.python3 = HL_RULES.python;
+HL_RULES.golang = HL_RULES.go;
+HL_RULES.zsh = HL_RULES.bash;
+HL_RULES.shell = HL_RULES.bash;
+HL_RULES.psm1 = HL_RULES.powershell;
+HL_RULES.psd1 = HL_RULES.powershell;
+HL_RULES.jsonc = HL_RULES.json;
+HL_RULES.yml = HL_RULES.yaml;
+HL_RULES.patch = HL_RULES.diff;
+HL_RULES.udiff = HL_RULES.diff;

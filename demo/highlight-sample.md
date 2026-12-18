@@ -1,8 +1,8 @@
-# 構文強調表示のサンプル（33 言語）
+# 構文強調表示のサンプル（37 言語）
 
 フェンスに書ける言語名: `bat` / `sh` / `bash` / `json` / `ini` / `python` / `powershell` /
 `typescript` / `javascript` / `java` / `csharp` / `pascal` / `go` / `ruby` / `perl` /
-`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `sql` / `makefile` / `scala`
+`php` / `cobol` / `vb` / `plsql` / `c` / `cpp` / `xml`（`html`）/ `rust` / `kotlin` / `haskell` / `r` / `zig` / `lisp` / `fortran` / `sql` / `makefile` / `scala` / `swift` / `yaml` / `diff` / `lua`
 
 変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。
 同じ内容を HTML 側 (`highlight-demo.html`) で色付き表示しています。
@@ -1085,6 +1085,125 @@ EXE = .exe
 else
 EXE =
 endif
+```
+
+## YAML
+
+```yaml
+# GitHub Actions の例（キー・アンカー・タグ・複数行の確認用）
+version: '3.9'
+language: ja
+
+services:
+  web:
+    image: nginx:1.27
+    ports:
+      - "8080:80"
+    environment: &base_env
+      TZ: Asia/Tokyo
+      DEBUG: "false"
+    command: >
+      nginx -g 'daemon off;'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      timeout: 10s
+  worker:
+    <<: *base_env
+    replicas: !!int 4
+    debug: null
+---
+name: last document
+```
+
+## diff
+
+```diff
+diff --git a/md2html.py b/md2html.py
+index 3f1c2ab..9d4e7f0 100644
+--- a/md2html.py
++++ b/md2html.py
+@@ -416,6 +416,9 @@ def used_langs(md):
+ def hl_prune(js, langs):
+-    wanted = set(langs)
++    wanted = set(langs)
++    # 別名（py -> python）も参照先といっしょに残す
++    wanted |= {ALIAS[x] for x in langs if x in ALIAS}
+     grow = True
+```
+
+## Lua
+
+```lua
+--[[ 設定を読み込んで
+     1 行ずつ塗る確認用 ]]
+local M = {}
+local VERSION = 0x1_2F          -- 16 進
+local SCALE = 1.5e-3
+
+function M.load(path)
+  local fh, err = io.open(path, "r")
+  if not fh then error("open failed: " .. err) end
+
+  local t = {}
+  for i, line in ipairs(fh:lines()) do
+    local k, v = line:match("^(%w+)%s*=%s*(.+)$")
+    if k and v ~= "" then
+      t[k] = tonumber(v) or v
+    end
+  end
+  fh:close()
+  return setmetatable(t, { __index = M.defaults })
+end
+
+M.run = function(self, ...)
+  print(string.format("%s: %d", self.name, select("#", ...)))
+  return self.enabled and pairs(M.items) or nil
+end
+
+return M
+```
+
+## Swift
+
+```swift
+import Foundation
+import UIKit
+
+@available(iOS 16.0, *)
+final class RecipeStore: ObservableObject {
+    @Published private(set) var recipes: [Recipe] = []
+    @objc lazy var cache = URL(fileURLWithPath: "/tmp/recipe")
+
+    private let limit = 1_000_000
+    private let mask: UInt = 0xFF_FF
+    private let ratio = 3.14e-2
+
+    init(seed: [Recipe] = []) {
+        self.recipes = seed
+    }
+
+    // 名前で絞り込み（補間とガードの確認用）
+    func search(_ word: String) async throws -> [Recipe] {
+        guard !word.isEmpty else {
+            throw RecipeError.emptyQuery
+        }
+        let hits = recipes
+            .filter { $0.name.localizedCaseInsensitiveContains(word) }
+            .compactMap { $0.validated() }
+            .sorted { $0.time < $1.time }
+
+        print("found \(hits.count) of \(recipes.count)")
+        return Array(hits.prefix(limit))
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+}
+
+extension Array where Element: Recipe {
+    var totalMinutes: Int { reduce(0) { $0 + $1.minutes } }
+}
 ```
 
 ## Scala

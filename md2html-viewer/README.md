@@ -1,4 +1,4 @@
-# md2html-viewer 0.3.1
+# md2html-viewer 0.3.1+
 
 Markdown を **その場でプレビューしながら編集できる** Windows 単一ファイルアプリです。
 左がエディタ、右がプレビュー。打ち込みをやめた約 0.2 秒後に反映されます。
@@ -110,7 +110,7 @@ md2html-viewer.exe D:\notes\hogehoge.md
 ### コードの構文強調表示
 
 コードブロックのフェンスに言語名を付けると、色を付けて表示します。
-判定規則は **exe 内蔵の 6 言語**と、**同梱 `highlight.js` 側の 27 言語**に分かれています。
+判定規則は **exe 内蔵の 6 言語**と、**同梱 `highlight.js` 側の 31 言語**に分かれています。
 `highlight.js` 側は **exe を再ビルドしなくても編集できる**部分です（起動時に読み直します）。
 
 **exe 内蔵**（`highlight.js` が無いときも効く、最小限の 6 つ）
@@ -153,6 +153,10 @@ md2html-viewer.exe D:\notes\hogehoge.md
 | `fortran` | コメント（`!`）・プリプロセッサ・文字列・論理定数と演算子（`.true.` / `.and.` …）・型と属性（`integer` / `character` / `intent(in)` / `allocatable` …）・組み込み（`matmul` / `mod` / `allocated` …）・数値（`1_000` / `1.0d0` / `2.5e-3` / `3_dp`）。**大文字小文字は区別しません**（`PROGRAM` でも塗れます） |
 | `makefile` | コメント（`#`）・指示文（`ifeq` / `include` など）・変数の代入と参照（`$(CC)` / `$@` / `$^`）・ターゲット（`.PHONY` など）・文字列。実行行（Tab 始まり）の中のシェルコマンドは塗りません |
 | `scala` | コメント（`//`・ブロック・Scaladoc）・アノテーション（`@tailrec`）・型（`Int` / `List` / `Option` / `Map` など）・キーワード（`def` / `val` / `case class` / `match` / Scala 3 の `given` / `extension` / `enum` …）・コレクション操作（`map` / `flatMap` / `foldLeft` …）・文字列（raw の 3 重クォート、補間 `s"…${…}"` / `f"…"`、char）・数値（`0xFF_FF` / `1_000_000L` / `1.5f` / `0b1010`）。`=>` `<-` `::` などの記号は塗りません |
+| `swift` | コメント（`//`・ブロック）・アトリビュート（`@objc` / `@IBOutlet` / `@available`）・型（`Int` / `String` / `Array` / `UIViewController` / `ObservableObject` など）・キーワード（`func` / `let` / `guard` / `defer` / `async` / `await` / `some` …）・コレクション操作（`map` / `compactMap` / `flatMap` …）・文字列（複数行の 3 重クォートと補間 `\( … )`）・`#available` のようなディレクティブ・数値（`0xFF_FF` / `0o755` / `1_000_000` / `1e10`）。`?.` `??` `..<` などの演算子は塗りません |
+| `yaml` | コメント（`#`）・文書区切り（`---`）・アンカーとエイリアス（`&x` / `*x`）・タグ（`!!str`）・キー（`name:`。`http://` のような値の中のコロンは取りません）・文字列・`true` / `null`・数値 |
+| `diff` | 1 行ずつ塗ります。追加行（`+`）と削除行（`-`）、`@@ … @@` のハンクヘッダ、`diff --git` / `index` / `---` / `+++` のファイルヘッダ |
+| `lua` | コメント（`--` と `--[[ … ]]`）・文字列（クォートと `[[ … ]]`）・組み込み（`print` / `pairs` / `require` / `table.insert` / `string.format` …）・キーワード（`function` / `end` / `elseif` / `until` / `local` / `self` …）・数値（16 進・指数） |
 
 `powershell` は **`ps1` / `pwsh` と書いても同じ**結果になります。
 `typescript` は **`ts` / `tsx` と書いても同じ**結果になります。
@@ -164,8 +168,9 @@ GitHub 上の README で色を付けてもらいたいときは `sql` が無難�
 `c` は **`h`**、`cpp` は **`c++` / `cc` / `cxx` / `hpp` / `hh`** と書いても同じです。
 `xml` は **`html` / `htm` / `xhtml` / `svg`** と書いても同じです（HTML と XML は同じ規則です）。
 `rust` は **`rs`**、`kotlin` は **`kt`**、`haskell` は **`hs`**、`r` は **`rscript`** / **`R`**（大文字のフェンスでも塗れます）、`lisp` は **`cl`** / **`elisp`**、`fortran` は **`f90`** / **`f95`** / **`for`**、`makefile` は **`make` / `mk` / `mak`**、`scala` は **`sc` / `sbt`** と書いても同じです。
+`python` は **`py`** / **`python3`**、`go` は **`golang`**、`bash` は **`zsh`** / **`shell`**、`powershell` は **`psm1`** / **`psd1`**、`json` は **`jsonc`**（コメント付き）、`yaml` は **`yml`**、`diff` は **`patch`** / **`udiff`** と書いても同じです。
 
-> **注意**: 上の表のうち 27 言語は **exe と同じフォルダの `highlight.js`** に入っています。
+> **注意**: 上の表のうち 31 言語は **exe と同じフォルダの `highlight.js`** に入っています。
 > `highlight.js` を削除すると、内蔵の 6 言語（`bat` / `sh` / `bash` / `json` / `ini` / `powershell`）だけになります。
 > ご自分で書き換えて定義を消すと、その言語は色が付かなくなります
 > （`highlight.js` は内蔵規則を**まるごと置き換える**仕組みなので、内蔵の 6 言語も同じファイルに書き込まれています）。
@@ -177,11 +182,11 @@ OFF にすると HTML 出力から CSS+JS が外れるので、**書き出すフ
 
 コマンドラインの `md2html.py` でも同じで、`--no-highlight` を付けると強調表示なしで出力します。
 `md2html.py` の CLI 自体は内蔵の 6 言語だけを持つので、**`--hl-js md2html-viewer\highlight.js`**
-とすると CLI 出力でも上の 27 言語が効きます（この README の HTML もその方法で生成しています）。
+とすると CLI 出力でも上の 31 言語が効きます（この README の HTML もその方法で生成しています）。
 
 HTML に書き出すとき、埋め込む規則は **その文書で実際に使っている言語だけ**になります。
 上の例で `--hl-js` を渡しても、この README（フェンスは `json` のみ）に入る規則は
-全言語ぶんの 44 KB に対して **6.4 KB**（約 7 分の 1）です。
+全言語ぶんの 50 KB に対して **6.4 KB**（約 7 分の 1）です。
 **すべての言語を載せたい**ときは `md2html.py --hl-full` を付けてください。
 アプリのプレビュー側は、打ち込み中に新しい言語を増やしても塗れるよう、常に全言語ぶんを読み込みます。
 
@@ -254,7 +259,16 @@ build_md2html-viewer.bat
 
 ## 更新履歴
 
+### 0.3.1+（2026-12-18／0.3.1 リリース後の追加分）
+
+> 0.3.1 は 2026-12-14 にリリース済み。ここから下は、その**後に足した内容の仮のまとめ**です。
+> exe を作り直すときに、この見出しを次の版番号（0.3.2 など）へ書き換えてください。
+- **YAML / diff / Lua の構文強調表示**に対応（`yaml` / `yml`、`diff` / `patch` / `udiff`、`lua`）。YAML はキー・コメント・`---`・アンカー（`&x`）とエイリアス（`*x`）・タグ・`true` / `null`・数値まで、diff は追加行と削除行・`@@ … @@`・ファイルヘッダを 1 行ごとに、Lua はコメント（`--[[ ]]`）・文字列（`[[ … ]]`）・組み込み（`print` / `pairs` / `require` …）・キーワード・数値まで塗ります。`highlight.js` 側なので **exe の再ビルドは不要**
+- **フェンスの別名を追加**。`py` / `python3`（python）、`golang`（go）、`zsh` / `shell`（bash）、`psm1` / `psd1`（powershell）、`jsonc`（コメント付き JSON）、`yml`（yaml）、`patch` / `udiff`（diff）でも同じ規則が効きます（`py` はこれまで無く、`python` と書かないと塗りませんでした）
+- **Swift の構文強調表示**に対応（`swift`）。コメント（`//`・ブロック）・アトリビュート（`@objc` / `@IBOutlet` / `@available`）・型名（`Int` / `String` / `Array` / `Dictionary` / `UIViewController` / `ObservableObject` …）・キーワード（`func` / `let` / `guard` / `defer` / `throws` / `async` / `await` / `some` / `isolated` …）・コレクション操作（`map` / `compactMap` / `flatMap` / `reduce` …）・文字列（複数行の 3 重クォートと補間 `\( … )`）・char・`#available` のようなディレクティブ・数値（`0xFF_FF` / `0o755` / `1_000_000` / `1e10`）まで塗ります。`?.` `??` `..<` などの演算子は塗りません。`highlight.js` 側の追加なので **exe の再ビルドは不要**です
+
 ### 0.3.1（2026-12-14）
+
 - **exe 内蔵の構文強調に `bash`** を追加。`sh` の規則をベースに、bash の語（`declare` / `typeset` / `readonly` / `unset` / `source` / `alias` / `trap` / `select` / `coproc` / `eval` / `printf` / `test` / `time`）・`$( … )` のコマンド置換・`[[ ]]` を塗るようにしました。`highlight.js` は内蔵規則をまるごと置き換えるため、同梱ファイル側にも同じ規則を入れてあります（**ビルド済み exe でも、`highlight.js` を書き換えれば直せます**）
 - **Scala の構文強調表示**に対応（`scala` / `sc` / `sbt`）。コメント（`//`・ブロック・Scaladoc）・`@アノテーション`・型名（`Int` / `List` / `Option` / `Map` …）・キーワード（`def` / `val` / `case class` / `match`、Scala 3 の `given` / `extension` / `enum` …）・コレクション操作（`map` / `flatMap` / `foldLeft` …）・raw 文字列（3 重クォート）と補間文字列（`s"…${…}"` / `f"…"`）・char・数値（`0xFF_FF` / `1_000_000L` / `1.5f` / `0b1010`）まで塗ります。`=>` `<-` `::` などの記号演算子は塗りません。0.3.0 はプレリリース扱いになったため、本版を 0.3.1 として出します（中身は 0.3.0 に加えてこの 1 言語のみ）
 

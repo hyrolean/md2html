@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>構文強調表示のサンプル（33 言語）</title>
+<title>構文強調表示のサンプル（37 言語）</title>
 
 <style>
 :root {
@@ -114,10 +114,10 @@ pre code .n { color:#e0b070; }
 <body>
 
 <main>
-<h1>構文強調表示のサンプル（33 言語）</h1>
+<h1>構文強調表示のサンプル（37 言語）</h1>
 <p>フェンスに書ける言語名: <code>bat</code> / <code>sh</code> / <code>bash</code> / <code>json</code> / <code>ini</code> / <code>python</code> / <code>powershell</code> /</p>
 <p><code>typescript</code> / <code>javascript</code> / <code>java</code> / <code>csharp</code> / <code>pascal</code> / <code>go</code> / <code>ruby</code> / <code>perl</code> /</p>
-<p><code>php</code> / <code>cobol</code> / <code>vb</code> / <code>plsql</code> / <code>c</code> / <code>cpp</code> / <code>xml</code>（<code>html</code>）/ <code>rust</code> / <code>kotlin</code> / <code>haskell</code> / <code>r</code> / <code>zig</code> / <code>lisp</code> / <code>fortran</code> / <code>sql</code> / <code>makefile</code> / <code>scala</code></p>
+<p><code>php</code> / <code>cobol</code> / <code>vb</code> / <code>plsql</code> / <code>c</code> / <code>cpp</code> / <code>xml</code>（<code>html</code>）/ <code>rust</code> / <code>kotlin</code> / <code>haskell</code> / <code>r</code> / <code>zig</code> / <code>lisp</code> / <code>fortran</code> / <code>sql</code> / <code>makefile</code> / <code>scala</code> / <code>swift</code> / <code>yaml</code> / <code>diff</code> / <code>lua</code></p>
 <p>変換器はコードブロックに言語名を付けるだけで、色は後から差し込んだ軽量ハイライトが決めています。</p>
 <p>同じ内容を HTML 側 (<code>highlight-demo.html</code>) で色付き表示しています。</p>
 <p>（exe 内蔵は <code>bat</code> / <code>sh</code> / <code>bash</code> / <code>json</code> / <code>ini</code> / <code>powershell</code> の 6 つだけ。それ以外は同梱の</p>
@@ -1072,6 +1072,109 @@ EXE = .exe
 else
 EXE =
 endif</code></pre>
+<h2>YAML</h2>
+<pre><code class="language-yaml"># GitHub Actions の例（キー・アンカー・タグ・複数行の確認用）
+version: '3.9'
+language: ja
+
+services:
+  web:
+    image: nginx:1.27
+    ports:
+      - "8080:80"
+    environment: &amp;base_env
+      TZ: Asia/Tokyo
+      DEBUG: "false"
+    command: &gt;
+      nginx -g 'daemon off;'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      timeout: 10s
+  worker:
+    &lt;&lt;: *base_env
+    replicas: !!int 4
+    debug: null
+---
+name: last document</code></pre>
+<h2>diff</h2>
+<pre><code class="language-diff">diff --git a/md2html.py b/md2html.py
+index 3f1c2ab..9d4e7f0 100644
+--- a/md2html.py
++++ b/md2html.py
+@@ -416,6 +416,9 @@ def used_langs(md):
+ def hl_prune(js, langs):
+-    wanted = set(langs)
++    wanted = set(langs)
++    # 別名（py -&gt; python）も参照先といっしょに残す
++    wanted |= {ALIAS[x] for x in langs if x in ALIAS}
+     grow = True</code></pre>
+<h2>Lua</h2>
+<pre><code class="language-lua">--[[ 設定を読み込んで
+     1 行ずつ塗る確認用 ]]
+local M = {}
+local VERSION = 0x1_2F          -- 16 進
+local SCALE = 1.5e-3
+
+function M.load(path)
+  local fh, err = io.open(path, "r")
+  if not fh then error("open failed: " .. err) end
+
+  local t = {}
+  for i, line in ipairs(fh:lines()) do
+    local k, v = line:match("^(%w+)%s*=%s*(.+)$")
+    if k and v ~= "" then
+      t[k] = tonumber(v) or v
+    end
+  end
+  fh:close()
+  return setmetatable(t, { __index = M.defaults })
+end
+
+M.run = function(self, ...)
+  print(string.format("%s: %d", self.name, select("#", ...)))
+  return self.enabled and pairs(M.items) or nil
+end
+
+return M</code></pre>
+<h2>Swift</h2>
+<pre><code class="language-swift">import Foundation
+import UIKit
+
+@available(iOS 16.0, *)
+final class RecipeStore: ObservableObject {
+    @Published private(set) var recipes: [Recipe] = []
+    @objc lazy var cache = URL(fileURLWithPath: "/tmp/recipe")
+
+    private let limit = 1_000_000
+    private let mask: UInt = 0xFF_FF
+    private let ratio = 3.14e-2
+
+    init(seed: [Recipe] = []) {
+        self.recipes = seed
+    }
+
+    // 名前で絞り込み（補間とガードの確認用）
+    func search(_ word: String) async throws -&gt; [Recipe] {
+        guard !word.isEmpty else {
+            throw RecipeError.emptyQuery
+        }
+        let hits = recipes
+            .filter { $0.name.localizedCaseInsensitiveContains(word) }
+            .compactMap { $0.validated() }
+            .sorted { $0.time &lt; $1.time }
+
+        print("found \(hits.count) of \(recipes.count)")
+        return Array(hits.prefix(limit))
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+}
+
+extension Array where Element: Recipe {
+    var totalMinutes: Int { reduce(0) { $0 + $1.minutes } }
+}</code></pre>
 <h2>Scala</h2>
 <pre><code class="language-scala">// 行コメントと /* ブロックコメント */
 /** Scaladoc：オブジェクトの説明 */
@@ -1687,6 +1790,66 @@ HL_RULES.scala = [
   ['p', /^[A-Za-z_][A-Za-z0-9_]*/]
 ];
 
+/* Swift：コメント（2 斜線・ブロック）→ 文字列（複数行の 3 重クォートと補間 `\( … )` を先に）→ char →
+   アトリビュート（`@objc` / `@IBOutlet` / `@available`）→ 型（Swift 標準と Foundation / UIKit の常见名）→
+   組み込み（`print` とコレクション操作）→ キーワード（`guard` / `defer` / `async` / `await` / `some` など）→
+   `#available` のようなコンパイラディレクティブ → 数値（16 進・8 進・2 進・アンダースコア・指数）。
+   演算子（`?.` `??` `..<` `->` `<-`）と `_` は規則の外＝そのまま素通し。
+   Swift のブロックコメントはネストするが、ここでは他言語と同じく最初の終端で閉じる。 */
+HL_RULES.swift = [
+  ['c', /^\/\/[^\n]*|^\/\*[\s\S]*?\*\//],
+  ['s', /^"""[\s\S]*?"""/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)'/],
+  ['v', /^@[A-Za-z_][A-Za-z0-9_]*/],
+  ['v', /^#(?:available|compilerDirective|selector|objc|keyPath|warn|error|file|line|function|filePath|available)\b/],
+  ['v', /^(?:Int|Int8|Int16|Int32|Int64|UInt|UInt8|UInt16|UInt32|UInt64|Double|Float|CGFloat|Bool|String|Character|Substring|Array|Dictionary|Set|Optional|Any|AnyObject|Void|Never|Tuple|Data|Date|URL|UUID|Notification|NotificationCenter|NSObject|NSString|NSArray|NSDictionary|NSError|ViewController|UIViewController|UIView|UILabel|UIButton|UITextField|UITableView|UICollectionView|SwiftUI|View|ObservableObject|Published|State|Binding|Environment|Result|Error|Comparable|Equatable|Hashable|Codable|Encodable|Decodable|Identifiable|Sequence|Collection|IteratorProtocol|OptionalProtocol)\b/],
+  ['v', /^(?:print|debugPrint|dump|map|flatMap|compactMap|filter|reduce|sorted|reversed|prefix|suffix|dropFirst|dropLast|first|last|contains|joined|enumerated|forEach|append|insert|remove|removeAll|formUnion|sortedByCount|count|isEmpty|appendInterpolation|decode|encode)\b/],
+  ['k', /^(?:associatedtype|class|deinit|enum|extension|fileprivate|func|import|init|inout|internal|let|open|operator|private|precedencegroup|protocol|public|rethrows|static|struct|subscript|typealias|var|break|case|catch|continue|default|defer|do|else|fallthrough|for|guard|if|in|repeat|return|switch|where|while|as|Any|false|is|nil|self|Self|super|throw|throws|try|catch|async|await|some|any|lazy|weak|unowned|final|override|mutating|nonmutating|convenience|required|dynamic|willSet|didSet|get|set|init|deref|isolated|nonisolated|package|macro|consume|copy|yield|then)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)\b/]
+];
+
+/* YAML：コメント（#）→ 文書区切り（---）→ アンカー・エイリアス・タグ（&x *x !!str）→
+   キー（行頭の `name:` とクォート付きキー。`http://` のように値の中のコロンは取らない）→
+   文字列 → 真偽と null → 数値（16 進・指数・Duration 風のサフィックス）→ 素の語。
+   ブロックスカラー（`|` と `>`）の中の本文はそのまま（色を付けると読みにくくなる）。 */
+HL_RULES.yaml = [
+  ['c', /^#[^\n]*/],
+  ['k', /^---+|^\.\.\.+/],
+  ['v', /^&[A-Za-z0-9_.-]+|^\*[A-Za-z0-9_.-]+|^!!?[A-Za-z_][A-Za-z0-9_.-]*/],
+  ['k', /^"[^"\n]*"(?=\s*:)|^'[^'\n]*'(?=\s*:)/],
+  ['k', /^[A-Za-z_$][A-Za-z0-9_.$-]*(?=\s*:(?:\s|$))/],
+  ['s', /^"(?:[^"\\\n]|\\.)*"|^'[^'\n]*'|^`[^`\n]*`/],
+  ['v', /^(?:true|True|TRUE|false|False|FALSE|null|Null|NULL|~)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+|[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![A-Za-z0-9_.-])/],
+  ['p', /^[A-Za-z_][A-Za-z0-9_.$-]*/]
+];
+
+/* diff（ unified / git の patch ）：1 行をまとめて塗る。
+   行頭が + の行＝追加（文字列色）、- の行＝削除（変数色）、@@ … @@ のハンクヘッダ、
+   diff / index / --- / +++ のファイルヘッダ、残りは文脈行。
+   行頭以外に + や - が来ても触らない（1 行ずつ進めるので位置は必ず行頭になる）。 */
+HL_RULES.diff = [
+  ['k', /^@@[^\n]*\n?/],
+  ['k', /^(?:diff --git |index [0-9a-f]{6,}|new file mode|deleted file mode|old mode|new mode|similarity index|rename from |rename to |copy from |copy to )[^\n]*\n?/],
+  ['k', /^(?:---|\+\+\+)[^\n]*\n/],
+  ['s', /^\+[^\n]*\n?/],
+  ['v', /^-[^\n]*\n?/],
+  ['c', /^![^\n]*\n?/],
+  ['p', /^[^\n]*\n?/]
+];
+
+/* Lua：コメント（2 斜線と --[[ ]] のブロック）→ 文字列（ダブル／シングルと [[ ]]）→
+   組み込み（print / pairs / require / table.insert / string.format など）→
+   キーワード（function / end / then / elseif / until / local / nil / self …）→
+   数値（16 進・指数・16 進小数）→ 素の識別子。 */
+HL_RULES.lua = [
+  ['c', /^--[[[\s\S]*?--\]|^--[^\n]*/],
+  ['s', /^\[\[[\s\S]*?\]\]|^"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)'/],
+  ['v', /^(?:print|printf|type|tostring|tonumber|error|assert|pcall|xpcall|select|unpack|rawget|rawset|rawequal|rawlen|setmetatable|getmetatable|require|pairs|ipairs|next|open|close|read|write|lines|gsub|gsubn|match|find|rep|format|upper|lower|sub|byte|char|len|insert|remove|concat|sort|pack|unpackn|string|table|math|io|os|coroutine|bit|utf8|bit32)\b/],
+  ['k', /^(?:function|end|if|then|elseif|else|for|in|do|while|repeat|until|return|break|goto|local|and|or|not|nil|true|false|self)\b/],
+  ['n', /^(?:0[xX][0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?(?:[pP][-+]?\d+)?|\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/]
+];
+
 /* フェンスに書かれやすい別名 */
 HL_RULES.html = HL_RULES.xml;
 HL_RULES.htm = HL_RULES.xml;
@@ -1709,6 +1872,19 @@ HL_RULES.mk = HL_RULES.makefile;
 HL_RULES.mak = HL_RULES.makefile;
 HL_RULES.sc = HL_RULES.scala;
 HL_RULES.sbt = HL_RULES.scala;
+
+/* フェンスに書きがちだが規則本体が無い名前（既存規則の別名） */
+HL_RULES.py = HL_RULES.python;
+HL_RULES.python3 = HL_RULES.python;
+HL_RULES.golang = HL_RULES.go;
+HL_RULES.zsh = HL_RULES.bash;
+HL_RULES.shell = HL_RULES.bash;
+HL_RULES.psm1 = HL_RULES.powershell;
+HL_RULES.psd1 = HL_RULES.powershell;
+HL_RULES.jsonc = HL_RULES.json;
+HL_RULES.yml = HL_RULES.yaml;
+HL_RULES.patch = HL_RULES.diff;
+HL_RULES.udiff = HL_RULES.diff;
 
 </script>
 </body>
